@@ -3,14 +3,15 @@ Generate synthetic multi-curve line chart figures for evaluating automated
 line-extraction methods (e.g. LineFormer).
 
 Three curve families span a range of visual overlap:
-  no_overlap      -- horizontally-staggered traces at distinct y-levels
-  partial_overlap -- alpha-function waveforms with moderate temporal offset
-  heavy_overlap   -- exponential decays sharing a common fast initial transient
+  no_overlap      -- sigmoid step functions at distinct y-bands (zero overlap)
+  partial_overlap -- alpha-function waveforms (t·exp(-t/τ)) with varying τ and
+                     amplitude, all starting at t=0
+  heavy_overlap   -- exponential decays with τ in [1.5, 3.5]
 
 Three visual styles are produced for each figure:
   color    -- distinct solid colours
   bw       -- grayscale with varied line styles (solid/dashed/dotted/dash-dot)
-  bw_solid -- grayscale with solid lines only
+  bw_solid -- solid black lines, uniform line width
 
 Additionally, annotated versions mark overlap regions in red.
 An overlap_scores.csv is written with per-figure metrics.
@@ -27,13 +28,14 @@ import os
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+import matplotlib.ticker as ticker
 import numpy as np
 
 # ── Global parameters ──────────────────────────────────────────────────────────
 OVERLAP_THRESHOLD = 0.02   # fraction of y-range: curves within this are "overlapping"
 N_SAMPLES         = 500    # number of x-points used for overlap metric
 FIG_DPI           = 150
-FIG_SIZE          = (7, 4)
+FIG_SIZE          = (6, 4)
 
 X = np.linspace(0, 10, N_SAMPLES)
 
@@ -42,39 +44,50 @@ X = np.linspace(0, 10, N_SAMPLES)
 
 def make_separated_traces(n):
     """
-    n sinusoidal traces at distinct y-levels — guaranteed zero overlap.
-    Each trace oscillates with an amplitude that is 25 % of the inter-trace
-    spacing, so adjacent traces never come within OVERLAP_THRESHOLD of each other.
+    n sigmoid step functions at distinct y-bands — guaranteed zero overlap.
+    Each curve rises from the bottom of its band to the top via a sigmoid,
+    with the step centred at a different x position per curve.
+    Returned highest-level first so curve A is the topmost trace.
     """
-    levels  = np.linspace(0.1, 0.9, n)
-    spacing = (0.9 - 0.1) / max(n - 1, 1)
-    amp     = 0.25 * spacing          # amplitude fraction of spacing
-    return [lv + amp * np.sin(2 * np.pi * X / 8.0) for lv in levels]
+    band      = 1.0 / n
+    margin    = 0.08 * band          # gap scales with band; larger for small n
+    step      = band - 2 * margin
+    # steepness tied to centre spacing so transitions sharpen as n grows
+    steepness = min(0.5, 0.333 * (3.0 / max(n - 1, 1)) ** 0.08)
+    centers   = np.linspace(1.5, 8.5, n)
+    ys = []
+    for i in range(n):
+        baseline = i * band + margin
+        y = baseline + step / (1.0 + np.exp(-(X - centers[i]) / steepness))
+        ys.append(y)
+    return list(reversed(ys))  # highest y first → curve A
 
 
 def make_partial_overlap_alpha(n):
     """
-    n alpha-function waveforms (y = t·exp(−t/τ)) with staggered onsets.
-    Curves overlap only where their tails cross, producing moderate overlap.
+    n alpha-function waveforms y = t·exp(−t/τ), all starting at t=0.
+    τ ranges from 1.5 (fastest, peaks early) to 7.0 (slowest, peaks late).
+    Peak amplitude decreases linearly from 1.0 to 0.5 with increasing τ.
     """
-    tau     = 1.2
-    offsets = np.linspace(0.0, 7.0, n)
+    taus = np.linspace(1.5, 7.0, n)
+    amps = np.linspace(1.0, 0.5, n)
     ys = []
-    for o in offsets:
-        t    = X - o
-        y    = np.where(t > 0, t * np.exp(-t / tau), 0.0)
-        peak = y.max()
-        ys.append(y / peak if peak > 0 else y)
-    return ys
+    for tau, amp in zip(taus, amps):
+        y = X * np.exp(-X / tau)
+        ys.append(amp * y / y.max())
+    return ys  # fastest (smallest τ, highest amplitude) first → curve A
 
 
 def make_heavy_overlap_expdecay(n):
     """
-    n exponential decays sharing the same starting point, diverging slowly.
-    Produces extensive overlap near x = 0 where all curves are close to 1.
+    n exponential decays, τ ∈ [0.8, 3.5].  Amplitude decreases linearly with
+    τ so only the fastest curve (A, τ=0.8) passes through (0, 1); the slowest
+    (τ=3.5) starts at amp_min≈0.88.  Curves cross each other in the mid-x
+    range, producing heavy visual overlap.
     """
-    taus = np.linspace(0.8, 3.5, n)
-    return [np.exp(-X / tau) for tau in taus]
+    taus = np.linspace(1.5, 3.45, n)
+    amps = np.linspace(1.0, 0.88, n)
+    return [amp * np.exp(-X / tau) for amp, tau in zip(amps, taus)]
 
 
 # ── Figure catalogue ───────────────────────────────────────────────────────────
@@ -96,8 +109,8 @@ ALL_FIGURES = {**SINGLES, **MULTI}
 
 # ── Visual style functions ─────────────────────────────────────────────────────
 
-_COLORS = ['#e41a1c', '#377eb8', '#4daf4a', '#984ea3', '#ff7f00',
-           '#a65628', '#f781bf', '#999999', '#1b9e77', '#d95f02',
+_COLORS = ['#377eb8', '#4daf4a', '#a65628', '#999999', '#e41a1c',
+           '#984ea3', '#ff7f00', '#f781bf', '#1b9e77', '#d95f02',
            '#66c2a5', '#fc8d62']
 
 _LINESTYLES = ['-', '--', ':', '-.']
@@ -117,7 +130,7 @@ def bw_style(i, n):
 
 
 def bw_solid_style(i, n):
-    return dict(color=_gray(i, n), lw=1.8, ls='-')
+    return dict(color='black', lw=1.8, ls='-')
 
 
 STYLES = {
@@ -169,7 +182,7 @@ def overlap_metrics(curves):
 
 # ── Rendering ──────────────────────────────────────────────────────────────────
 
-def render_figure(curves, style_fn, out_path, annotate=False):
+def render_figure(curves, style_fn, out_path, overlap_score=None, annotate=False):
     n = len(curves)
     fig, ax = plt.subplots(figsize=FIG_SIZE)
     fig.patch.set_facecolor('white')
@@ -197,12 +210,24 @@ def render_figure(curves, style_fn, out_path, annotate=False):
         if in_event:
             ax.axvspan(start, X[-1], alpha=0.25, color='red', lw=0)
 
-    for i, y in enumerate(curves):
-        ax.plot(X, y, **style_fn(i, n))
+    labels = [chr(65 + i) for i in range(n)]
+    for i, (y, label) in enumerate(zip(curves, labels)):
+        ax.plot(X, y, label=label, **style_fn(i, n))
 
-    ax.set_xlabel('x')
-    ax.set_ylabel('y')
-    ax.set_xlim(X[0], X[-1])
+    ax.set_xlabel('Time (s)')
+    ax.set_ylabel('Amplitude')
+    ax.set_xlim(-0.5, 10.5)
+    ax.xaxis.set_major_locator(ticker.MultipleLocator(2))
+    ax.xaxis.set_minor_locator(ticker.NullLocator())
+    ax.yaxis.set_major_locator(ticker.MultipleLocator(0.2))
+    ax.yaxis.set_minor_locator(ticker.NullLocator())
+
+    if n > 1:
+        ax.legend(loc='upper right', ncol=2 if n >= 8 else 1, fontsize='x-small')
+
+    if overlap_score is not None:
+        n_label = f'{n} curve{"s" if n != 1 else ""}'
+        ax.set_title(f'{n_label}  |  overlap={overlap_score:.2f}')
 
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     fig.savefig(out_path, dpi=FIG_DPI, bbox_inches='tight')
@@ -232,10 +257,10 @@ def main():
 
         for style_key, style_fn in STYLES.items():
             path = os.path.join(out, style_key, name + '.png')
-            render_figure(curves, style_fn, path)
+            render_figure(curves, style_fn, path, overlap_score=score)
 
         path = os.path.join(out, 'annotated', name + '.png')
-        render_figure(curves, color_style, path, annotate=True)
+        render_figure(curves, color_style, path, overlap_score=score, annotate=True)
 
     csv_path = os.path.join(out, 'overlap_scores.csv')
     with open(csv_path, 'w', newline='') as f:
