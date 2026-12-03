@@ -27,7 +27,7 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker as ticker
 from scipy.optimize import linear_sum_assignment
 
-from generate_figures import MULTI, STYLES, X, FIG_SIZE, FIG_DPI
+from generate_figures import MULTI, STYLES, X, FIG_SIZE, FIG_DPI, overlap_metrics
 
 TRACES_DIR = "/home/HDD-drive/Repos/lineformer_results_black"
 OUTPUT_CSV = "/home/HDD-drive/Repos/lineformer_results/lineformer_mae.csv"
@@ -56,13 +56,16 @@ FIGURES = [
 
 def build_img_to_data(gt_curves, style_fn):
     """
-    Re-render the figure and return a function mapping saved-image pixel
-    coordinates (origin top-left) to data coordinates.
+    Re-render the figure identically to render_figure() and return a function
+    mapping saved-image pixel coordinates (origin top-left) to data coordinates.
 
+    Must match render_figure() exactly — including the title — so the tight bbox
+    and axis transform agree with the saved PNG that LineFormer processed.
     Accounts for bbox_inches='tight' (returned in inches by get_tightbbox)
     and the default pad_inches=0.1 added by savefig.
     """
     n = len(gt_curves)
+    _, score = overlap_metrics(gt_curves)
     fig, ax = plt.subplots(figsize=FIG_SIZE)
     fig.patch.set_facecolor('white')
     ax.set_facecolor('white')
@@ -77,6 +80,9 @@ def build_img_to_data(gt_curves, style_fn):
     ax.xaxis.set_minor_locator(ticker.NullLocator())
     ax.yaxis.set_major_locator(ticker.MultipleLocator(0.2))
     ax.yaxis.set_minor_locator(ticker.NullLocator())
+    # Title is part of render_figure() and affects the tight bbox height
+    n_label = f'{n} curve{"s" if n != 1 else ""}'
+    ax.set_title(f'{n_label}  |  overlap={score:.2f}')
     if n > 1:
         ax.legend(loc='upper right', ncol=2 if n >= 8 else 1, fontsize='x-small')
 
