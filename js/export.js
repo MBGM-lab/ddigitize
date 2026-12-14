@@ -2,20 +2,30 @@ import { state } from './state.js';
 import { sampleBezierCurve, computeBezierChain } from './bezier.js';
 import { fitModel, sampleFit } from './model_fit.js';
 
+// A log axis is only defined when both reference values are strictly positive.
+export function isValidLogRange(axis) {
+  return axis.v1 > 0 && axis.v2 > 0;
+}
+
 export function transformToRealCoordinates(pt) {
   const cs = state.coordinateSystem;
   if (!cs || !cs.xAxis || !cs.yAxis) return { x: pt.x, y: -pt.y };
 
   // If an origin is set, use scale bar mode: axes define scale factor only,
   // and the origin defines (0,0). Scale = (v2-v1) / pixel_distance of the axis line.
+  // A log axis has no zero, so it always uses its two reference points instead.
+  const useLogX = cs.logX && isValidLogRange(cs.xAxis);
+  const useLogY = cs.logY && isValidLogRange(cs.yAxis);
+  let originPt = null;
   if (cs.origin) {
     const xPixelLen = Math.hypot(cs.xAxis.p2.x - cs.xAxis.p1.x, cs.xAxis.p2.y - cs.xAxis.p1.y);
     const yPixelLen = Math.hypot(cs.yAxis.p2.x - cs.yAxis.p1.x, cs.yAxis.p2.y - cs.yAxis.p1.y);
     if (xPixelLen === 0 || yPixelLen === 0) return { x: pt.x, y: -pt.y };
-    return {
+    originPt = {
       x: (pt.x - cs.origin.x) * (cs.xAxis.v2 - cs.xAxis.v1) / xPixelLen,
       y: -(pt.y - cs.origin.y) * (cs.yAxis.v2 - cs.yAxis.v1) / yPixelLen,
     };
+    if (!useLogX && !useLogY) return originPt;
   }
 
   // Standard mode: project point onto axis vectors and interpolate.
@@ -38,12 +48,12 @@ export function transformToRealCoordinates(pt) {
     yProj = (pt.y - ya.p1.y) / (ya.p2.y - ya.p1.y);
   }
 
-  const realX = (cs.logX && xa.v1 > 0 && xa.v2 > 0)
+  const realX = useLogX
     ? xa.v1 * Math.pow(xa.v2 / xa.v1, xProj)
-    : xa.v1 + xProj * (xa.v2 - xa.v1);
-  const realY = (cs.logY && ya.v1 > 0 && ya.v2 > 0)
+    : originPt ? originPt.x : xa.v1 + xProj * (xa.v2 - xa.v1);
+  const realY = useLogY
     ? ya.v1 * Math.pow(ya.v2 / ya.v1, yProj)
-    : ya.v1 + yProj * (ya.v2 - ya.v1);
+    : originPt ? originPt.y : ya.v1 + yProj * (ya.v2 - ya.v1);
 
   return { x: realX, y: realY };
 }
@@ -67,6 +77,15 @@ export function collectExportData() {
       'No coordinate system has been calibrated. Data will be exported in raw pixel coordinates.\n\nContinue anyway?'
     );
     if (!proceed) return null;
+  }
+
+  // Never fall back to linear silently when the user asked for a log axis.
+  const cs = state.coordinateSystem;
+  for (const [label, axis, isLog] of [['X', cs?.xAxis, cs?.logX], ['Y', cs?.yAxis, cs?.logY]]) {
+    if (cs?.isCustom && isLog && axis && !isValidLogRange(axis)) {
+      alert(`${label}-axis is set to Log, but its reference values (${axis.v1}, ${axis.v2}) are not both greater than 0.\n\nCorrect the values or untick Log in the calibration panel, then export again.`);
+      return null;
+    }
   }
 
   const globalRelative = document.getElementById('relativeOriginGlobal')?.checked ?? false;

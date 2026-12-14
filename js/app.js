@@ -4,7 +4,7 @@ import { createNewPath, getCurrentPath, updatePathList, saveState, undo, redo } 
 import { fitPathToImage } from './fit.js';
 import { computeBezierChain } from './bezier.js';
 import { fitModel, sampleFit } from './model_fit.js';
-import { collectExportData, triggerDownload } from './export.js';
+import { collectExportData, triggerDownload, isValidLogRange } from './export.js';
 import { sampleTraceColor, traceLineFollow, curvatureDecimate } from './autoTrace.js';
 
 // ── Utilities ────────────────────────────────────────────────────────────────
@@ -1196,9 +1196,17 @@ document.getElementById('doneCalibrate').addEventListener('click', () => {
       showError(`${axisLabel}-axis: the two values must be different (got ${v1} for both).`);
       return;
     }
+    if (document.getElementById(axis + 'LogScale').checked && !isValidLogRange({ v1, v2 })) {
+      showError(`${axisLabel}-axis: a log axis needs both values to be greater than 0 (got ${v1} and ${v2}).`);
+      return;
+    }
 
     if (!state.coordinateSystem) state.coordinateSystem = { isCustom: true };
     else state.coordinateSystem.isCustom = true;
+    // Log may have been ticked before this object existed (first calibration
+    // after a reset, or a new image), so take the flags from the checkboxes.
+    state.coordinateSystem.logX = document.getElementById('xLogScale').checked;
+    state.coordinateSystem.logY = document.getElementById('yLogScale').checked;
 
     state.coordinateSystem[axis + 'Axis'] = {
       p1: state.calibrationPoints[0],
@@ -1409,6 +1417,8 @@ function loadSession(data) {
 
   if (data.coordinate_system) {
     state.coordinateSystem = data.coordinate_system;
+    document.getElementById('xLogScale').checked = !!state.coordinateSystem.logX;
+    document.getElementById('yLogScale').checked = !!state.coordinateSystem.logY;
     updateCalibrationInfo();
   }
 
