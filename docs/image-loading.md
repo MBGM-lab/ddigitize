@@ -14,3 +14,12 @@ Loading a new image resets all paths but preserves the current coordinate system
 calibration. The image can be shown or hidden at any time using the
 **Hide Image** / **Show Image** toggle button in the toolbar without affecting paths
 or calibration.
+
+## Example figure
+
+To try the full workflow without your own data, click **Load example** in the toolbar
+(or the *Load an example figure* link in the welcome drop zone). This opens a synthetic
+dose-response figure together with a saved session: both axes are already calibrated
+(log *x*-axis) and the four curves, A–D, are traced. You can then edit anchors and
+handles, add paths, and export to JSON or CSV. If you already have traced paths,
+*ddigitize* asks before replacing them.

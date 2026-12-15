@@ -978,7 +978,7 @@ document.getElementById('toggleImageBtn').addEventListener('click', () => {
 
 // ── Image loading ─────────────────────────────────────────────────────────────
 
-function applyImageFile(file, keepPaths) {
+function applyImageFile(file, keepPaths, onLoaded) {
   const reader = new FileReader();
   reader.onload = event => {
     state.uploadedImage = new Image();
@@ -1019,6 +1019,7 @@ function applyImageFile(file, keepPaths) {
       fitToWindow();
       redrawPlotCanvas();
       updateButtonStates();
+      if (onLoaded) onLoaded();
     };
     state.uploadedImage.src = event.target.result;
   };
@@ -1578,6 +1579,40 @@ document.getElementById('sessionUpload').addEventListener('change', e => {
   };
   reader.readAsText(file);
   e.target.value = '';
+});
+
+// ── Load example ──────────────────────────────────────────────────────────────
+// Loads a bundled figure and its saved session (calibrated axes + traced
+// curves) so new users can try the whole workflow without their own data.
+
+const EXAMPLE_IMAGE   = 'examples/dose_response.png';
+const EXAMPLE_SESSION = 'examples/dose_response.json';
+
+async function loadExample() {
+  const hasWork = state.paths.some(p => p.points.length > 0);
+  if (hasWork && !confirm('Replace the current image and paths with the example?')) return;
+  try {
+    const [imgRes, jsonRes] = await Promise.all([fetch(EXAMPLE_IMAGE), fetch(EXAMPLE_SESSION)]);
+    if (!imgRes.ok || !jsonRes.ok) throw new Error('HTTP error');
+    const blob = await imgRes.blob();
+    const session = await jsonRes.json();
+    const file = new File([blob], 'dose_response.png', { type: blob.type || 'image/png' });
+    applyImageFile(file, false, async () => {
+      await loadSession(session);
+      document.getElementById('exportFilename').value = 'dose_response';
+      showSidebarNotice('Example loaded: dose-response curves on a log x-axis. ' +
+        'Drag anchors or handles to edit, or export as JSON/CSV.');
+    });
+  } catch {
+    showError('Could not load the example files (if you opened index.html directly from disk, ' +
+      'serve the folder over HTTP instead).');
+  }
+}
+
+document.getElementById('loadExampleBtn').addEventListener('click', loadExample);
+document.getElementById('overlayExampleLink').addEventListener('click', e => {
+  e.preventDefault();
+  loadExample();
 });
 
 // ── Button: reset ─────────────────────────────────────────────────────────────
