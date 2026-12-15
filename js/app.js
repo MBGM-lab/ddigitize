@@ -4,10 +4,28 @@ import { createNewPath, getCurrentPath, updatePathList, saveState, undo, redo } 
 import { fitPathToImage } from './fit.js';
 import { computeBezierChain } from './bezier.js';
 import { fitModel, sampleFit } from './model_fit.js';
-import { collectExportData, triggerDownload, isValidLogRange } from './export.js';
+import { collectExportData, triggerDownload, isValidLogRange, makePixelRemapper } from './export.js';
 import { sampleTraceColor, traceLineFollow, curvatureDecimate } from './autoTrace.js';
 
 // ── Utilities ────────────────────────────────────────────────────────────────
+
+// Short info message in the sidebar: below the Help card, or above it while
+// Help is open so it stays visible.
+function placeSidebarNotice() {
+  const notice = document.getElementById('sidebarNotice');
+  const help = document.getElementById('helpCard');
+  const helpOpen = document.getElementById('helpBody').style.display === 'block';
+  help.parentNode.insertBefore(notice, helpOpen ? help : help.nextSibling);
+}
+function showSidebarNotice(msg) {
+  document.getElementById('sidebarNoticeText').textContent = msg;
+  placeSidebarNotice();
+  document.getElementById('sidebarNotice').style.display = 'block';
+}
+document.getElementById('sidebarNoticeClose').addEventListener('click', () => {
+  document.getElementById('sidebarNotice').style.display = 'none';
+});
+document.getElementById('helpToggle').addEventListener('click', placeSidebarNotice);
 
 function showError(msg) {
   document.getElementById('errorMessage').textContent = msg;
@@ -1418,7 +1436,64 @@ document.getElementById('downloadCsvBtn').addEventListener('click', () => {
 
 // ── Session load ──────────────────────────────────────────────────────────────
 
-function loadSession(data) {
+const isFullyCalibrated = cs =>
+  !!(cs?.isCustom && cs.xAxisCustom && cs.yAxisCustom && cs.xAxis && cs.yAxis);
+
+// A session's calibration is usable when both axes have two points and two
+// values. Files saved before calibration was flagged lack isCustom/xAxisCustom,
+// so the flags alone are not required; a file holding only the default pixel
+// axes (never calibrated) is marked isCustom: false, or has no flags at all and
+// is treated as uncalibrated.
+const hasAxis = a => !!a && [a.p1?.x, a.p1?.y, a.p2?.x, a.p2?.y, a.v1, a.v2].every(Number.isFinite);
+const isSessionCalibrated = cs =>
+  !!cs && hasAxis(cs.xAxis) && hasAxis(cs.yAxis) &&
+  (cs.isCustom === true || (cs.xAxisCustom && cs.yAxisCustom));
+
+// Ask how to place a session when the image is already calibrated.
+// Resolves to 'current', 'saved' or null (cancel).
+function askSessionPlacement() {
+  return new Promise(resolve => {
+    const modal = document.getElementById('sessionMapModal');
+    const ids = { sessionMapCurrent: 'current', sessionMapSaved: 'saved', sessionMapCancel: null };
+    const handlers = {};
+    const done = choice => {
+      modal.classList.remove('open');
+      for (const id in ids) document.getElementById(id).removeEventListener('click', handlers[id]);
+      resolve(choice);
+    };
+    for (const id in ids) {
+      handlers[id] = () => done(ids[id]);
+      document.getElementById(id).addEventListener('click', handlers[id]);
+    }
+    modal.classList.add('open');
+  });
+}
+
+// Move every pixel position of a saved curve with `mapPt` (see makePixelRemapper).
+// Handle offsets are vectors, so they are mapped as differences of two points.
+// Returns null if any point cannot be placed (e.g. ≤ 0 on a log axis).
+function remapCurve(c, mapPt) {
+  let ok = true;
+  const pt = p => {
+    const q = mapPt(p);
+    if (!q) { ok = false; return { ...p }; }
+    return { ...p, x: q.x, y: q.y };
+  };
+  const vec = (p, h) => {
+    if (!h) return h;
+    const a = mapPt(p), b = mapPt({ x: p.x + h.dx, y: p.y + h.dy });
+    if (!a || !b) { ok = false; return h; }
+    return { ...h, dx: b.x - a.x, dy: b.y - a.y };
+  };
+  const points = (c.pixel_points || []).map(p => ({
+    ...pt(p), handleIn: vec(p, p.handleIn), handleOut: vec(p, p.handleOut),
+  }));
+  const segments = (c.pixel_segments || []).map(seg => seg.map(pt));
+  return ok ? { ...c, pixel_points: points, pixel_segments: segments } : null;
+}
+
+async function loadSession(data) {
+  document.getElementById('sidebarNotice').style.display = 'none';
   if (!state.uploadedImage) {
     showError('Load the image first, then load the session JSON.');
     return;
@@ -1428,7 +1503,30 @@ function loadSession(data) {
     return;
   }
 
-  if (data.coordinate_system) {
+  let curves = data.curves;
+  let placement = 'saved';
+  let notice = null;
+  if (isFullyCalibrated(state.coordinateSystem)) {
+    if (isSessionCalibrated(data.coordinate_system)) {
+      placement = await askSessionPlacement();
+      if (!placement) return;
+    } else {
+      // Nothing to map from, and never replace real axes with uncalibrated ones.
+      placement = 'pixels';
+      notice = 'Session has no calibration: curves placed at saved pixel positions, ' +
+        'axes kept. Ctrl+Shift+drag to move a path.';
+    }
+  }
+
+  if (placement === 'current') {
+    const mapPt = makePixelRemapper(data.coordinate_system, state.coordinateSystem);
+    const mapped = mapPt && curves.map(c => remapCurve(c, mapPt));
+    if (!mapped || mapped.some(c => !c)) {
+      showError('Could not map the curves onto the current axes (check that log axes have values > 0).');
+      return;
+    }
+    curves = mapped;
+  } else if (placement === 'saved' && data.coordinate_system) {
     state.coordinateSystem = data.coordinate_system;
     document.getElementById('xLogScale').checked = !!state.coordinateSystem.logX;
     document.getElementById('yLogScale').checked = !!state.coordinateSystem.logY;
@@ -1439,7 +1537,7 @@ function loadSession(data) {
   state.paths = state.paths.filter(p => p.points.length > 0 || p.processed);
 
   const insertIndex = state.paths.length;
-  data.curves.forEach(c => {
+  curves.forEach(c => {
     state.paths.push({
       id: state.pathIdCounter++,
       name: c.name || `Path ${state.pathIdCounter}`,
@@ -1460,6 +1558,7 @@ function loadSession(data) {
   updatePathList();
   redrawPlotCanvas();
   updateButtonStates();
+  if (notice) showSidebarNotice(notice);
 }
 
 document.getElementById('loadSessionBtn').addEventListener('click', () => {

@@ -7,8 +7,7 @@ export function isValidLogRange(axis) {
   return axis.v1 > 0 && axis.v2 > 0;
 }
 
-export function transformToRealCoordinates(pt) {
-  const cs = state.coordinateSystem;
+export function transformToRealCoordinates(pt, cs = state.coordinateSystem) {
   if (!cs || !cs.xAxis || !cs.yAxis) return { x: pt.x, y: -pt.y };
 
   // If an origin is set, use scale bar mode: axes define scale factor only,
@@ -56,6 +55,32 @@ export function transformToRealCoordinates(pt) {
     : originPt ? originPt.y : ya.v1 + yProj * (ya.v2 - ya.v1);
 
   return { x: realX, y: realY };
+}
+
+// Build a function that moves a pixel position calibrated with `fromCs` to the
+// pixel position on the current image that has the same real-world value under
+// `toCs`. Used to place a saved session onto a different crop/scan of a figure.
+// Pixel → real value (log of it, on a log axis) is affine in every calibration
+// mode, so the inverse is exact. Returns null if `toCs` cannot be inverted.
+export function makePixelRemapper(fromCs, toCs) {
+  const logX = !!(toCs.logX && isValidLogRange(toCs.xAxis));
+  const logY = !!(toCs.logY && isValidLogRange(toCs.yAxis));
+  const lin = w => ({ x: logX ? Math.log(w.x) : w.x, y: logY ? Math.log(w.y) : w.y });
+  const fwd = p => lin(transformToRealCoordinates(p, toCs));
+
+  const D = 1000;   // any non-zero step works: the map is affine
+  const o = fwd({ x: 0, y: 0 }), ex = fwd({ x: D, y: 0 }), ey = fwd({ x: 0, y: D });
+  const a = (ex.x - o.x) / D, b = (ey.x - o.x) / D;
+  const c = (ex.y - o.y) / D, d = (ey.y - o.y) / D;
+  const det = a * d - b * c;
+  if (!isFinite(det) || Math.abs(det) < 1e-300) return null;
+
+  return p => {
+    const L = lin(transformToRealCoordinates(p, fromCs));
+    const u = L.x - o.x, v = L.y - o.y;
+    const q = { x: (d * u - b * v) / det, y: (a * v - c * u) / det };
+    return isFinite(q.x) && isFinite(q.y) ? q : null;
+  };
 }
 
 export function collectExportData() {

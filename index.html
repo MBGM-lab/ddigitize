@@ -387,8 +387,25 @@
       font-size: 11px;
       font-family: monospace;
     }
+    /* ── Sidebar notice (e.g. session-load info) ── */
+    #sidebarNotice {
+      display: none;
+      background: #fffbe6;
+      border: 1px solid #f0d060;
+      color: #7a6000;
+      font-size: 12px;
+      line-height: 1.4;
+      position: relative;
+      padding-right: 26px;
+    }
+    #sidebarNotice button {
+      position: absolute; top: 4px; right: 4px;
+      background: none; border: none; padding: 0 4px;
+      color: #7a6000; font-size: 13px; cursor: pointer;
+    }
+
     /* ── Image-replace modal ── */
-    #replaceImageModal {
+    #replaceImageModal, #sessionMapModal {
       display: none;
       position: fixed;
       inset: 0;
@@ -397,8 +414,8 @@
       align-items: center;
       justify-content: center;
     }
-    #replaceImageModal.open { display: flex; }
-    #replaceImageModal .modal-box {
+    #replaceImageModal.open, #sessionMapModal.open { display: flex; }
+    #replaceImageModal .modal-box, #sessionMapModal .modal-box {
       background: #fff;
       border-radius: 8px;
       padding: 20px 24px;
@@ -407,8 +424,8 @@
       box-shadow: 0 8px 32px rgba(0,0,0,0.25);
       font-size: 14px;
     }
-    #replaceImageModal .modal-box p { margin: 0 0 16px; }
-    #replaceImageModal .modal-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    #replaceImageModal .modal-box p, #sessionMapModal .modal-box p { margin: 0 0 16px; }
+    #replaceImageModal .modal-actions, #sessionMapModal .modal-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
   </style>
 </head>
 <body>
@@ -583,7 +600,7 @@
       </div>
 
       <!-- Help card -->
-      <div class="sidebar-card">
+      <div class="sidebar-card" id="helpCard">
         <button id="helpToggle"><span class="arrow">▶</span> Help</button>
         <div id="helpBody">
           <ul>
@@ -599,6 +616,12 @@
             <li><em>New Path</em> starts a new trace with a different color</li>
           </ul>
         </div>
+      </div>
+
+      <!-- Notice card: below Help, moved above it while Help is open -->
+      <div class="sidebar-card" id="sidebarNotice">
+        <span id="sidebarNoticeText"></span>
+        <button id="sidebarNoticeClose" title="Dismiss">✕</button>
       </div>
 
     </div>
@@ -624,6 +647,19 @@
         <button id="replaceKeepPaths">Replace — keep paths</button>
         <button id="replaceClearPaths" class="btn-danger">Replace — clear paths</button>
         <button id="replaceCancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Session-load modal (shown when the image is already calibrated) ── -->
+  <div id="sessionMapModal">
+    <div class="modal-box">
+      <p>This image already has calibrated axes. How should the session's curves be placed?</p>
+      <p style="font-size:12px;color:#666;">Use <b>Map onto current axes</b> when this image is a different crop or scan of the same figure: each curve is placed by its real-world values.</p>
+      <div class="modal-actions">
+        <button id="sessionMapCurrent" class="btn-primary">Map onto current axes</button>
+        <button id="sessionMapSaved" title="Replace the current calibration with the one in the file and use the saved pixel positions">Use saved calibration</button>
+        <button id="sessionMapCancel">Cancel</button>
       </div>
     </div>
   </div>
