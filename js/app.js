@@ -84,11 +84,11 @@ function handleClick(e) {
     } else if (state.calibrationPoints.length < 2) {
       state.calibrationPoints.push({ x: coords.x, y: coords.y });
       if (state.calibrationPoints.length === 2) {
-        document.getElementById('calibrationStatus').textContent =
-          'Two points selected. Drag to adjust, enter values and click "Done"';
+        commitAxis(state.calibrationAxis);   // auto-save; redraws itself
+      } else {
+        redrawPlotCanvas();
+        updateButtonStates();
       }
-      redrawPlotCanvas();
-      updateButtonStates();
     }
     e.preventDefault();
     return;
@@ -272,6 +272,15 @@ function setTracePanel(visible) {
 }
 
 document.getElementById('fitBtn').addEventListener('click', fitToWindow);
+
+// Re-measure the canvas after a panel above it opens/closes, then fit the image
+// (same as Ctrl+0). Double rAF lets the layout settle before measuring.
+function relayoutAndFit() {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    setupCanvas();
+    if (state.uploadedImage) fitToWindow(); else redrawPlotCanvas();
+  }));
+}
 
 // ── Auto-trace mode ───────────────────────────────────────────────────────────
 
@@ -692,7 +701,10 @@ state.plotCanvas.addEventListener('mousemove', e => {
   }
   if (draggingCalibPoint !== null) {
     didDrag = true;
-    state.calibrationPoints[draggingCalibPoint] = { x: coords.x, y: coords.y };
+    if (state.calibrationPoints.length === 2) {
+      state.calibrationPoints[draggingCalibPoint] = { x: coords.x, y: coords.y };
+      commitAxis(state.calibrationAxis);
+    }
     redrawPlotCanvas();
     return;
   }
@@ -1087,68 +1099,131 @@ document.getElementById('calibrateBtn').addEventListener('click', () => {
     document.getElementById('axisLineWidth').value = state.axisStyle.width;
     document.getElementById('xLogScale').checked = !!cs?.logX;
     document.getElementById('yLogScale').checked = !!cs?.logY;
-    // Resize canvas after panel has fully reflowed (double rAF ensures layout is stable); keep current zoom/pan
-    requestAnimationFrame(() => requestAnimationFrame(() => { setupCanvas(); redrawPlotCanvas(); }));
+    // Panel pushes the canvas down: resize and re-fit the image to the new canvas
+    relayoutAndFit();
     // Load existing origin into temp state
     state.calibrationOriginPoint = cs?.origin ? { ...cs.origin } : null;
     document.getElementById('originStatus').textContent = state.calibrationOriginPoint
       ? `Origin ✓ (${Math.round(state.calibrationOriginPoint.x)}, ${Math.round(state.calibrationOriginPoint.y)}) px`
       : '';
-    const alreadyCalibrated = !!cs?.xAxisCustom;
-    state.calibrationMode = !alreadyCalibrated;
-    state.calibrationAxis = alreadyCalibrated ? null : 'x';
-    state.calibrationPoints = [];
-    document.getElementById('calibrationStatus').textContent =
-      alreadyCalibrated ? '' : 'Click two points on the X-axis';
+    syncAxisInputs('x');
+    syncAxisInputs('y');
+    if (!cs?.xAxisCustom) startAxisCalibration('x');
+    else if (!cs?.yAxisCustom) startAxisCalibration('y');
+    else {
+      state.calibrationMode = false;
+      state.calibrationAxis = null;
+      state.calibrationPoints = [];
+      document.getElementById('calibrationStatus').textContent =
+        'Click X-axis or Y-axis to adjust an axis';
+    }
   } else {
     state.calibrationMode = false;
     state.calibrationAxis = null;
     state.calibrationPoints = [];
     document.getElementById('calibrationStatus').textContent = '';
-    requestAnimationFrame(() => { setupCanvas(); redrawPlotCanvas(); });
+    relayoutAndFit();
   }
   updateButtonStates();
 });
 
-// Live-update axis labels on the canvas when numeric values are edited.
-['x1Val', 'x2Val'].forEach(id => {
-  document.getElementById(id).addEventListener('input', () => {
-    if (!state.coordinateSystem?.xAxisCustom) return;
-    const v1 = parseFloat(document.getElementById('x1Val').value);
-    const v2 = parseFloat(document.getElementById('x2Val').value);
-    if (!isNaN(v1)) state.coordinateSystem.xAxis.v1 = v1;
-    if (!isNaN(v2)) state.coordinateSystem.xAxis.v2 = v2;
+// ── Axis auto-save ────────────────────────────────────────────────────────────
+// An axis is saved as soon as it has two points and valid P1/P2 values, and is
+// re-saved whenever its points are dragged or its values edited.
+
+function axisValueError(axis, v1, v2) {
+  if (isNaN(v1) || isNaN(v2)) return 'enter numeric values for P1 and P2';
+  if (v1 === v2) return `P1 and P2 must differ (both are ${v1})`;
+  if (document.getElementById(axis + 'LogScale').checked && !isValidLogRange({ v1, v2 }))
+    return 'a log axis needs both values > 0';
+  return null;
+}
+
+// Points for an axis: the ones being placed/adjusted, else the saved ones.
+function axisPoints(axis) {
+  if (state.calibrationMode && state.calibrationAxis === axis && state.calibrationPoints.length === 2)
+    return state.calibrationPoints;
+  const cs = state.coordinateSystem;
+  return cs?.[axis + 'AxisCustom'] && cs[axis + 'Axis'] ? [cs[axis + 'Axis'].p1, cs[axis + 'Axis'].p2] : null;
+}
+
+function syncAxisInputs(axis) {
+  const saved = state.coordinateSystem?.[axis + 'AxisCustom'] && state.coordinateSystem[axis + 'Axis'];
+  if (!saved) return;
+  document.getElementById(axis + '1Val').value = saved.v1;
+  document.getElementById(axis + '2Val').value = saved.v2;
+}
+
+// Enter point-placing / adjusting mode for one axis. If the axis is already
+// saved, its two points are loaded so they can be dragged.
+function startAxisCalibration(axis) {
+  const cs = state.coordinateSystem;
+  const saved = cs?.[axis + 'AxisCustom'] ? cs[axis + 'Axis'] : null;
+  const L = axis.toUpperCase();
+  state.calibrationMode = true;
+  state.calibrationAxis = axis;
+  state.calibrationPoints = saved ? [{ ...saved.p1 }, { ...saved.p2 }] : [];
+  syncAxisInputs(axis);
+  document.getElementById('calibrationStatus').textContent = saved
+    ? `Adjusting ${L}-axis: drag its points or edit P1/P2 — changes save automatically`
+    : `Click two points on the ${L}-axis`;
+  redrawPlotCanvas();
+  updateButtonStates();
+}
+
+// Save an axis from its points and P1/P2 inputs. Returns true on success; on
+// failure the previously saved axis (if any) is kept and the status explains why.
+function commitAxis(axis) {
+  if (axis !== 'x' && axis !== 'y') return false;
+  const pts = axisPoints(axis);
+  if (!pts) return false;
+  const L = axis.toUpperCase();
+  const status = document.getElementById('calibrationStatus');
+  const v1 = parseFloat(document.getElementById(axis + '1Val').value);
+  const v2 = parseFloat(document.getElementById(axis + '2Val').value);
+  const err = axisValueError(axis, v1, v2);
+  if (err) {
+    status.textContent = `${L}-axis not saved: ${err}`;
     redrawPlotCanvas();
-  });
-});
-['y1Val', 'y2Val'].forEach(id => {
-  document.getElementById(id).addEventListener('input', () => {
-    if (!state.coordinateSystem?.yAxisCustom) return;
-    const v1 = parseFloat(document.getElementById('y1Val').value);
-    const v2 = parseFloat(document.getElementById('y2Val').value);
-    if (!isNaN(v1)) state.coordinateSystem.yAxis.v1 = v1;
-    if (!isNaN(v2)) state.coordinateSystem.yAxis.v2 = v2;
-    redrawPlotCanvas();
+    updateButtonStates();
+    return false;
+  }
+
+  if (!state.coordinateSystem) state.coordinateSystem = { isCustom: true };
+  const cs = state.coordinateSystem;
+  cs.isCustom = true;
+  // Log may have been ticked before this object existed, so take the flags from the checkboxes.
+  cs.logX = document.getElementById('xLogScale').checked;
+  cs.logY = document.getElementById('yLogScale').checked;
+  const isNew = !cs[axis + 'AxisCustom'];
+  cs[axis + 'Axis'] = { p1: { ...pts[0] }, p2: { ...pts[1] }, v1, v2 };
+  cs[axis + 'AxisCustom'] = true;
+  updateCalibrationInfo();
+
+  const other = axis === 'x' ? 'y' : 'x';
+  if (isNew && !cs[other + 'AxisCustom']) {
+    // First save of this axis: move straight on to the other one.
+    startAxisCalibration(other);
+    status.textContent = `${L}-axis saved. Now click two points on the ${other.toUpperCase()}-axis ` +
+      `(click ${L}-axis to adjust it)`;
+    return true;
+  }
+  status.textContent = cs[other + 'AxisCustom']
+    ? `${L}-axis saved. Both axes calibrated — drag points or edit P1/P2 to adjust, then Close`
+    : `${L}-axis saved`;
+  redrawPlotCanvas();
+  updateButtonStates();
+  return true;
+}
+
+['x', 'y'].forEach(axis => {
+  [axis + '1Val', axis + '2Val'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => commitAxis(axis));
   });
 });
 
-document.getElementById('setXAxis').addEventListener('click', () => {
-  state.calibrationMode = true;
-  state.calibrationAxis = 'x';
-  state.calibrationPoints = [];
-  document.getElementById('calibrationStatus').textContent = 'Click two points on the X-axis';
-  redrawPlotCanvas();
-  updateButtonStates();
-});
-
-document.getElementById('setYAxis').addEventListener('click', () => {
-  state.calibrationMode = true;
-  state.calibrationAxis = 'y';
-  state.calibrationPoints = [];
-  document.getElementById('calibrationStatus').textContent = 'Click two points on the Y-axis';
-  redrawPlotCanvas();
-  updateButtonStates();
-});
+document.getElementById('setXAxis').addEventListener('click', () => startAxisCalibration('x'));
+document.getElementById('setYAxis').addEventListener('click', () => startAxisCalibration('y'));
 
 document.getElementById('setOriginBtn').addEventListener('click', () => {
   state.calibrationMode = true;
@@ -1173,78 +1248,15 @@ document.getElementById('axisLineWidth').addEventListener('input', e => {
 });
 document.getElementById('xLogScale').addEventListener('change', e => {
   if (state.coordinateSystem) state.coordinateSystem.logX = e.target.checked;
+  commitAxis('x');
   redrawPlotCanvas();
 });
 document.getElementById('yLogScale').addEventListener('change', e => {
   if (state.coordinateSystem) state.coordinateSystem.logY = e.target.checked;
+  commitAxis('y');
   redrawPlotCanvas();
 });
 document.getElementById('ignoreTilt').addEventListener('change', () => redrawPlotCanvas());
-
-document.getElementById('doneCalibrate').addEventListener('click', () => {
-  if (state.calibrationPoints.length === 2) {
-    const axis = state.calibrationAxis;
-    const v1 = parseFloat(document.getElementById(axis === 'x' ? 'x1Val' : 'y1Val').value);
-    const v2 = parseFloat(document.getElementById(axis === 'x' ? 'x2Val' : 'y2Val').value);
-    const axisLabel = axis.toUpperCase();
-
-    if (isNaN(v1) || isNaN(v2)) {
-      showError(`${axisLabel}-axis: please enter numeric values for both calibration points.`);
-      return;
-    }
-    if (v1 === v2) {
-      showError(`${axisLabel}-axis: the two values must be different (got ${v1} for both).`);
-      return;
-    }
-    if (document.getElementById(axis + 'LogScale').checked && !isValidLogRange({ v1, v2 })) {
-      showError(`${axisLabel}-axis: a log axis needs both values to be greater than 0 (got ${v1} and ${v2}).`);
-      return;
-    }
-
-    if (!state.coordinateSystem) state.coordinateSystem = { isCustom: true };
-    else state.coordinateSystem.isCustom = true;
-    // Log may have been ticked before this object existed (first calibration
-    // after a reset, or a new image), so take the flags from the checkboxes.
-    state.coordinateSystem.logX = document.getElementById('xLogScale').checked;
-    state.coordinateSystem.logY = document.getElementById('yLogScale').checked;
-
-    state.coordinateSystem[axis + 'Axis'] = {
-      p1: state.calibrationPoints[0],
-      p2: state.calibrationPoints[1],
-      v1, v2
-    };
-    state.coordinateSystem[axis + 'AxisCustom'] = true;
-
-    const bothDone = state.coordinateSystem.xAxisCustom && state.coordinateSystem.yAxisCustom;
-    document.getElementById('calibrationStatus').textContent =
-      `${axisLabel}-axis set! ` + (bothDone ? 'Both axes calibrated.' : `Now set the ${axis === 'x' ? 'Y' : 'X'}-axis.`);
-
-    updateCalibrationInfo();
-
-    // Auto-start Y-axis after X is saved.
-    if (axis === 'x' && !state.coordinateSystem.yAxisCustom) {
-      state.calibrationMode = true;
-      state.calibrationAxis = 'y';
-      state.calibrationPoints = [];
-      document.getElementById('calibrationStatus').textContent = 'X-axis set! Now click two points on the Y-axis';
-      redrawPlotCanvas();
-      updateButtonStates();
-      return;
-    }
-  }
-
-  // Commit origin (may be null = no origin = standard axis mode)
-  if (state.coordinateSystem) {
-    state.coordinateSystem.origin = state.calibrationOriginPoint || null;
-  }
-
-  state.calibrationMode = false;
-  state.calibrationAxis = null;
-  state.calibrationPoints = [];
-  updateCalibrationInfo();
-  redrawPlotCanvas();
-  updateButtonStates();
-});
 
 function clearCoordinateSystem() {
   state.coordinateSystem = null;
@@ -1256,7 +1268,7 @@ function clearCoordinateSystem() {
   document.getElementById('xLogScale').checked = false;
   document.getElementById('yLogScale').checked = false;
   document.getElementById('calibrationPanel').style.display = 'none';
-  requestAnimationFrame(() => { setupCanvas(); redrawPlotCanvas(); });
+  relayoutAndFit();
   updateCalibrationInfo();
   redrawPlotCanvas();
   updateButtonStates();
@@ -1277,7 +1289,8 @@ document.getElementById('closeCalibrate').addEventListener('click', () => {
   state.calibrationMode = false;
   state.calibrationAxis = null;
   state.calibrationPoints = [];
-  requestAnimationFrame(() => { setupCanvas(); redrawPlotCanvas(); });
+  document.getElementById('calibrationStatus').textContent = '';
+  relayoutAndFit();
   updateButtonStates();
 });
 
@@ -1622,26 +1635,27 @@ function updateButtonStates() {
   // While calibration panel is open: highlight only calibration buttons.
   const toolbarIds = ['imageUpload', 'uploadBtn', 'straightLineBtn', 'autoTraceBtn',
                       'newPathBtn', 'calibrateBtn', 'downloadBtn', 'downloadCsvBtn', 'loadSessionBtn'];
-  const allCalibIds = ['setXAxis', 'setYAxis', 'setOriginBtn', 'doneCalibrate', 'closeCalibrate', 'resetCalibrate'];
+  const allCalibIds = ['setXAxis', 'setYAxis', 'setOriginBtn', 'closeCalibrate', 'resetCalibrate'];
   if (calibPanelOpen) {
     toolbarIds.forEach(id => document.getElementById(id).classList.remove('btn-primary'));
     allCalibIds.forEach(id => document.getElementById(id)?.classList.remove('btn-primary'));
 
-    const hasPoints = state.calibrationPoints.length === 2;
     const xSet = !!state.coordinateSystem?.xAxisCustom;
     const ySet = !!state.coordinateSystem?.yAxisCustom;
     const bothSet = xSet && ySet;
-    document.getElementById('setXAxis').classList.toggle('btn-primary', !xSet);
-    document.getElementById('setYAxis').classList.toggle('btn-primary', xSet && !ySet);
+    const activeAxis = state.calibrationMode ? state.calibrationAxis : null;
+    document.getElementById('setXAxis').classList.toggle('btn-active', activeAxis === 'x');
+    document.getElementById('setYAxis').classList.toggle('btn-active', activeAxis === 'y');
+    document.getElementById('setXAxis').classList.toggle('btn-primary', !xSet && activeAxis !== 'x');
+    document.getElementById('setYAxis').classList.toggle('btn-primary', xSet && !ySet && activeAxis !== 'y');
     document.getElementById('setOriginBtn').classList.toggle('btn-primary', bothSet && !state.calibrationOriginPoint);
-    document.getElementById('doneCalibrate').classList.toggle('btn-primary', hasPoints || (state.calibrationAxis === 'origin' && !!state.calibrationOriginPoint));
     document.getElementById('closeCalibrate').classList.toggle('btn-primary', bothSet);
     document.getElementById('resetCalibrate').classList.toggle('btn-primary', bothSet);
     return;
   }
 
   // Normal mode.
-  allCalibIds.forEach(id => document.getElementById(id)?.classList.remove('btn-primary'));
+  allCalibIds.forEach(id => document.getElementById(id)?.classList.remove('btn-primary', 'btn-active'));
 
   const minPts     = MODEL_INFO[state.curveModel]?.minPoints ?? 2;
   const canProcess = path && path.points.length >= minPts && (!path.processed || path.extending);

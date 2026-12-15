@@ -496,22 +496,21 @@
     <strong>Coordinate System</strong>
     <span id="calibrationInfo"></span>
     <div class="calib-row">
-      <label title="The real-world value at the first point you click on the X-axis">X-axis — P1: <input type="number" id="x1Val" value="0"></label>
+      <button id="setXAxis" title="Place or adjust the X-axis: click two points of known X value, or drag existing ones. Saves automatically.">X-axis</button>
+      <label title="The real-world value at the first point you click on the X-axis">P1: <input type="number" id="x1Val" value="0"></label>
       <label title="The real-world value at the second point you click on the X-axis">P2: <input type="number" id="x2Val" value="1"></label>
-      <button id="setXAxis" title="Click two points on the X-axis of the chart to set the X scale">Set X-axis</button>
       <input type="color" id="xAxisColor" value="#ff0000" title="X-axis overlay color">
       <label title="Treat the X axis as logarithmic"><input type="checkbox" id="xLogScale"> Log</label>
       <label title="Line width in pixels">Width <input type="number" id="axisLineWidth" value="2" min="0.5" max="10" step="0.5" style="width:46px;"></label>
     </div>
     <div class="calib-row">
-      <label title="The real-world value at the first point you click on the Y-axis">Y-axis — P1: <input type="number" id="y1Val" value="0"></label>
+      <button id="setYAxis" title="Place or adjust the Y-axis: click two points of known Y value, or drag existing ones. Saves automatically.">Y-axis</button>
+      <label title="The real-world value at the first point you click on the Y-axis">P1: <input type="number" id="y1Val" value="0"></label>
       <label title="The real-world value at the second point you click on the Y-axis">P2: <input type="number" id="y2Val" value="1"></label>
-      <button id="setYAxis" title="Click two points on the Y-axis of the chart to set the Y scale">Set Y-axis</button>
       <input type="color" id="yAxisColor" value="#008800" title="Y-axis overlay color">
       <label title="Treat the Y axis as logarithmic"><input type="checkbox" id="yLogScale"> Log</label>
     </div>
     <div class="calib-row">
-      <button id="doneCalibrate" title="Save the current axis calibration">Done</button>
       <button id="setOriginBtn" title="Optional: click a point on the image to define (0,0). When set, axis lines act as scale bars — their value span ÷ pixel length gives the scale factor.">Set Origin</button>
       <button id="resetCalibrate" title="Clear all axis calibration and revert to raw pixel coordinates">Reset to Default</button>
       <button id="closeCalibrate" title="Close this panel without changing the calibration">Close</button>

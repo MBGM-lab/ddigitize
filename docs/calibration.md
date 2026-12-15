@@ -5,20 +5,25 @@ without it, exported coordinates are in raw image pixels.
 
 Click **Coordinate System** in the toolbar to open the calibration panel. The panel
 can remain open while you work; clicking elsewhere on the canvas while the panel is open
-does *not* place anchor points. Close the panel with **Close** or **Done** when finished.
+does *not* place anchor points. Axes save automatically; close the panel with **Close** when finished.
 
 ## Standard calibration (two points per axis)
 
-1. Click **Set X-axis**. Click two points of known X value on the image (e.g. two labelled
-   tick marks). The points are shown as coloured circles joined by an overlay line.
-2. Enter the corresponding real-world X values in the **P1** and **P2** fields in the
-   calibration panel.
-3. Click **Done**. The panel automatically prompts for the Y axis next.
-4. Click **Set Y-axis** and repeat for the Y axis.
-5. Click **Done** again, then **Close**.
+1. Opening the panel starts with the X axis (the **X-axis** button is highlighted green
+   while that axis is active). Enter the real-world X values in the **P1** and **P2** fields.
+2. Click two points of known X value on the image (e.g. two labelled tick marks). The points
+   are shown as coloured circles joined by an overlay line. As soon as the second point is
+   placed, the X axis is saved and the panel moves on to the Y axis.
+3. Repeat for the Y axis, then click **Close**.
 
-The two calibration points can be repositioned by dragging them after they have been
-placed, without needing to re-enter the values.
+You can also click the points first and type the values afterwards: the axis is saved as
+soon as both points and valid values are present. If the values are invalid (missing,
+equal, or ≤ 0 on a log axis) the status line says why and the axis is not saved.
+
+To adjust an axis later, click **X-axis** or **Y-axis**. Its two points become
+draggable again, and dragging them or editing **P1**/**P2** updates the saved axis
+immediately. Values can be edited at any time while the panel is open, even when the
+other axis is active.
 
 ## Scale-bar / origin mode
 
