@@ -6,7 +6,8 @@ Three curve families span a range of visual overlap:
   no_overlap      -- sigmoid step functions at distinct y-bands (zero overlap)
   partial_overlap -- alpha-function waveforms (t·exp(-t/τ)) with varying τ and
                      amplitude, all starting at t=0
-  heavy_overlap   -- exponential decays with τ in [1.5, 3.5]
+  heavy_overlap   -- exponential decays with τ in [1.5, 3.45] and amplitude
+                     in [1.0, 0.88]
 
 Three visual styles are produced for each figure:
   color    -- distinct solid colours
@@ -80,10 +81,10 @@ def make_partial_overlap_alpha(n):
 
 def make_heavy_overlap_expdecay(n):
     """
-    n exponential decays, τ ∈ [0.8, 3.5].  Amplitude decreases linearly with
-    τ so only the fastest curve (A, τ=0.8) passes through (0, 1); the slowest
-    (τ=3.5) starts at amp_min≈0.88.  Curves cross each other in the mid-x
-    range, producing heavy visual overlap.
+    n exponential decays, τ evenly spaced over [1.5, 3.45].  Amplitude
+    decreases linearly from 1.0 to 0.88 with τ, so only the fastest curve
+    (A, τ=1.5) passes through (0, 1); the slowest (τ=3.45) starts at 0.88.
+    Curves cross each other near t=0, producing heavy visual overlap.
     """
     taus = np.linspace(1.5, 3.45, n)
     amps = np.linspace(1.0, 0.88, n)

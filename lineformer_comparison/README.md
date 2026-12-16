@@ -113,8 +113,8 @@ Fifteen figures per visual style (45 total):
 | `single_sigmoid` | sigmoid (Boltzmann) | 1 |
 | `single_expdecay` | exponential decay | 1 |
 | `single_alpha` | alpha-function waveform | 1 |
-| `*_no_overlap` | sinusoidal traces at distinct y-levels (overlap condition **A**) | 2 / 4 / 8 / 12 |
-| `*_partial_overlap` | alpha-function waveforms with staggered onsets (condition **B**) | 2 / 4 / 8 / 12 |
+| `*_no_overlap` | sigmoid steps in separate horizontal bands (overlap condition **A**) | 2 / 4 / 8 / 12 |
+| `*_partial_overlap` | alpha-function waveforms, all starting at t = 0, with different time constants and amplitudes (condition **B**) | 2 / 4 / 8 / 12 |
 | `*_heavy_overlap` | exponential decays sharing a common fast initial transient (condition **C**) | 2 / 4 / 8 / 12 |
 
 ### Overlap metrics (`overlap_scores.csv`)
