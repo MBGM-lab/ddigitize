@@ -20,6 +20,7 @@ import matplotlib.ticker as ticker
 import numpy as np
 
 from generate_figures import MULTI, STYLES, X, FIG_SIZE, FIG_DPI, overlap_metrics
+from scoring import score
 
 TRACES_DIR = 'lineformer_results'
 OUT_DIR    = 'residual_plots'
@@ -97,40 +98,50 @@ all_results = {}
 for SET_KEY in SETS:
     _, traces = load_traces(STEM, SET_KEY)
     valid = [(ti, tr) for ti, tr in enumerate(traces) if len(tr) >= 5]
+    # Common scoring (scoring.py): one-to-one matching, MAE over the trace's own
+    # x-range, traces covering < 50 % of a curve are not matched.
+    sc = score([(tr[:, 0], tr[:, 1]) for _, tr in valid], [(X, y) for y in gt])
     results = []
-    for ti, tr in valid:
-        best, residual, mae, mask = match_trace(tr, gt)
-        results.append((ti, tr, best, residual, mae, mask))
-    results.sort(key=lambda r: (r[2], r[4]))
-    # Manual swap for bw_solid: swap positions 0 and 1
-    if SET_KEY == 'bw_solid' and len(results) >= 2:
-        results[0], results[1] = results[1], results[0]
+    for m in sc['matched']:
+        ti, tr = valid[m['trace']]
+        mask = np.isfinite(m['resid'])
+        results.append((ti, tr, m['curve'], m['resid'][mask] / 100, m['mae'] / 100, mask))
+    # Unmatched (extra) traces: residual shown against the nearest curve, no MAE
+    for i in sc['extra']:
+        ti, tr = valid[i]
+        best, residual, _, mask = match_trace(tr, gt)
+        results.append((ti, tr, best, residual, None, mask))
     all_results[SET_KEY] = results
 
 n_data_cols = max(len(r) for r in all_results.values())
 n_cols = n_data_cols  # bw's shorter row leaves the last column empty naturally
 
 all_residuals = [np.max(np.abs(r[3])) for res in all_results.values() for r in res]
-r_max_global = max(all_residuals) * 1.4 * 100 if all_residuals else 10.0
+r_max_global = max(all_residuals) * 1.15 * 100 if all_residuals else 10.0
 r_max_global = max(r_max_global, 2.0)
 r_maxes = {sk: r_max_global for sk in SETS}
 
 
+# PLOS: Arial in figures (set only after load_traces, whose transform re-renders
+# the test figures with the default font)
+plt.rcParams.update({'font.family': 'Arial', 'mathtext.fontset': 'custom', 'mathtext.rm': 'Arial', 'mathtext.it': 'Arial:italic', 'mathtext.bf': 'Arial:bold'})
+
 # ── Build figure ──────────────────────────────────────────────────────────────
 
-COL_W, ROW_H = 4.5, 1.9
+# Drawn at final print size (PLOS: 8-12 pt text); the composite is 180 mm wide
+COL_W, ROW_H = 1.42, 0.72
 n_sets = len(SETS)
 # 2 rows per set + spacer between sets
 hr = []
 for si in range(n_sets):
-    hr += [2, 1]
+    hr += [2, 1.4]
     if si < n_sets - 1:
-        hr.append(0.4)
+        hr.append(0.8)
 
-fig = plt.figure(figsize=(COL_W * n_cols, ROW_H * 2 * n_sets + 0.4 * (n_sets - 1)))
+fig = plt.figure(figsize=(COL_W * n_cols, ROW_H * 2 * n_sets + 0.45 * (n_sets - 1)))
 fig.patch.set_facecolor('white')
 gs = gridspec.GridSpec(len(hr), n_cols, figure=fig,
-                       height_ratios=hr, wspace=0.22, hspace=0.45)
+                       height_ratios=hr, wspace=0.12, hspace=0.55)
 
 set_first_top_axes = []
 
@@ -158,33 +169,35 @@ for si, SET_KEY in enumerate(SETS):
         trace_color = TRACE_COLORS[col % len(TRACE_COLORS)]
 
         for gi, yg in enumerate(gt):
-            ax_top.plot(X, yg, zorder=2, **style_fn(gi, n_gt))
-        ax_top.plot(tr[:,0], tr[:,1], color=trace_color, lw=2.0,
-                    alpha=0.95, zorder=4, label=f'LF {ti} → GT {chr(65+best)}')
+            ax_top.plot(X, yg, zorder=2, **{**style_fn(gi, n_gt), 'lw': 0.8})
+        ax_top.plot(tr[:,0], tr[:,1], color=trace_color, lw=1.0,
+                    alpha=0.95, zorder=4)
+        ax_top.set_title(f'LF {ti} → GT {chr(65+best)}' if mae is not None else f'LF {ti} (extra)',
+                         fontsize=8, color=trace_color, pad=2)
         ax_top.set_xlim(-0.5, 10.5)
         ax_top.set_ylim(-0.05, 1.08)
         ax_top.spines[['top', 'right']].set_visible(False)
-        ax_top.xaxis.set_major_locator(ticker.MultipleLocator(2))
-        ax_top.yaxis.set_major_locator(ticker.MultipleLocator(0.2))
-        ax_top.tick_params(labelsize=12, length=5, labelbottom=False)
-        ax_top.legend(fontsize=12, loc='upper right')
+        ax_top.xaxis.set_major_locator(ticker.MultipleLocator(5))
+        ax_top.yaxis.set_major_locator(ticker.MultipleLocator(0.5))
+        ax_top.tick_params(labelsize=8, length=2.5, pad=1.5, labelbottom=False)
         if col == 0:
-            ax_top.set_ylabel(SET_LABELS[SET_KEY], fontsize=13, fontweight='bold')
+            ax_top.set_ylabel('Amplitude', fontsize=8, labelpad=2)
         else:
             ax_top.tick_params(labelleft=False)
 
-        ax_bot.axhline(0, color='#aaaaaa', lw=0.8, ls='--', zorder=1)
-        ax_bot.plot(X[mask], residual * 100, color=trace_color, lw=1.2, zorder=2)
-        ax_bot.text(0.5, 0.95, f'MAE={mae*100:.2f}%',
-                    transform=ax_bot.transAxes, fontsize=12,
-                    va='top', ha='center', color=trace_color)
+        ax_bot.axhline(0, color='#aaaaaa', lw=0.5, ls='--', zorder=1)
+        ax_bot.plot(X[mask], residual * 100, color=trace_color, lw=0.7, zorder=2)
+        ax_bot.text(0.5, 1.0, f'MAE {mae*100:.2f}%' if mae is not None else 'not scored',
+                    transform=ax_bot.transAxes, fontsize=8,
+                    va='bottom', ha='center', color=trace_color)
         ax_bot.set_ylim(-r_max, r_max)
+        ax_bot.yaxis.set_major_locator(ticker.MultipleLocator(50))
         ax_bot.spines[['top', 'right']].set_visible(False)
-        ax_bot.xaxis.set_major_locator(ticker.MultipleLocator(2))
-        ax_bot.tick_params(labelsize=12, length=5)
-        ax_bot.set_xlabel('Time (s)', fontsize=13)
+        ax_bot.xaxis.set_major_locator(ticker.MultipleLocator(5))
+        ax_bot.tick_params(labelsize=8, length=2.5, pad=1.5)
+        ax_bot.set_xlabel('Time (s)', fontsize=8, labelpad=1)
         if col == 0:
-            ax_bot.set_ylabel('Residual (%)', fontsize=13)
+            ax_bot.set_ylabel('Resid. (%)', fontsize=8, labelpad=2)
         else:
             ax_bot.tick_params(labelleft=False)
 
@@ -203,8 +216,8 @@ fig.align_ylabels()
 fig.canvas.draw()
 _renderer = fig.canvas.get_renderer()
 _tb = fig.get_tightbbox(_renderer)   # inches
-_dpi = 150
-_pad_px = 0.8 * _dpi  # pad_inches * dpi
+_dpi = 300
+_pad_px = 0.05 * _dpi  # pad_inches * dpi
 _fw = fig.get_figwidth(); _fh = fig.get_figheight()  # inches
 _boundaries = {}
 for si, SET_KEY in enumerate(SETS):
@@ -219,6 +232,6 @@ with open(os.path.join(OUT_DIR, f'{STEM}_section_boundaries.json'), 'w') as _f:
     json.dump(_boundaries, _f)
 
 out_path = os.path.join(OUT_DIR, f'{STEM}_combined_example.png')
-fig.savefig(out_path, dpi=150, bbox_inches='tight', pad_inches=0.8)
+fig.savefig(out_path, dpi=300, bbox_inches='tight', pad_inches=0.05)
 plt.close()
 print(f'Saved: {out_path}')

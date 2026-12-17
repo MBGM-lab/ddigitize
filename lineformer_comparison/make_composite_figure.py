@@ -12,8 +12,8 @@ TOP       = f'residual_plots/{STEM}_combined_example.png'
 BOUNDS    = f'residual_plots/{STEM}_section_boundaries.json'
 BOT       = 'mae_barcharts/mae_figure.png'
 OUT       = 'residual_plots/four_partial_overlap_composite.png'
-GAP       = 30    # px white gap between panels
-BOT_SCALE = 0.90  # shrink heatmap relative to top width
+GAP       = 60    # px white gap between panels
+LEFT      = 60    # px left margin for the panel letters
 
 with open(BOUNDS) as f:
     bounds = json.load(f)
@@ -21,21 +21,24 @@ with open(BOUNDS) as f:
 top = Image.open(TOP).convert('RGB')
 bot_orig = Image.open(BOT).convert('RGB')
 
-# Scale bot to BOT_SCALE of top width
-bot_w = int(top.width * BOT_SCALE)
-bot_scale = bot_w / bot_orig.width
-bot_h = int(bot_orig.height * bot_scale)
-bot = bot_orig.resize((bot_w, bot_h), Image.LANCZOS)
+# Both parts are drawn at final print size, so neither is rescaled here
+# (rescaling would push the 8 pt text below the PLOS minimum).
+bot = bot_orig
+bot_scale = 1.0
 
 # Align first heatmap y-axis with first residual-plot column left edge
 with open('mae_barcharts/mae_figure_boundaries.json') as _f:
     mae_bounds = json.load(_f)
-heatmap_first_x = mae_bounds['bw_x'] * bot_scale   # px in scaled bot
+heatmap_first_x = mae_bounds['bw_x'] * bot_scale
 bot_x = int(bounds['bw']['x'] - heatmap_first_x)   # offset so axes align
+top_x = max(0, -bot_x) + LEFT
+bot_x = max(0, bot_x) + LEFT
 
-composite = Image.new('RGB', (top.width, top.height + GAP + bot_h), (255, 255, 255))
-composite.paste(top, (0, 0))
+width = max(top_x + top.width, bot_x + bot.width)
+composite = Image.new('RGB', (width, top.height + GAP + bot.height), (255, 255, 255))
+composite.paste(top, (top_x, 0))
 composite.paste(bot, (bot_x, top.height + GAP))
+bot_h = bot.height
 
 # Scale to A4 portrait usable width (180mm at 300 DPI)
 OUT_DPI  = 300
@@ -45,12 +48,12 @@ target_h = int(composite.height * scale)
 composite = composite.resize((target_w, target_h), Image.LANCZOS)
 
 # ── Panel labels a, b, c via PIL ──────────────────────────────────────────────
-FONT_PATH = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
+FONT_PATH = '/usr/share/fonts/truetype/msttcorefonts/arialbd.ttf'
 FONT_SIZE = 42   # px in final 300 DPI image ≈ 10 pt
 font = ImageFont.truetype(FONT_PATH, FONT_SIZE)
 
 # All labels share the same x — close to the left edge of the image
-x_label = 40
+x_label = 4
 
 labels = [
     ('a', int(bounds['bw']['y'] * scale)),

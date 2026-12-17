@@ -5,9 +5,11 @@ Manuscript-style MAE heatmap with detection counts.
 Rows = overlap level (A=none, B=partial, C=heavy)
 Cols = n GT curves (2, 4, 8, 12)
 
-Each cell:
-  bold   -- mean matched-GT MAE (% of y-range)
+Each cell (scored with scoring.score: one-to-one matching, MAE over each
+trace's own x-range, traces covering < 50 % of a curve not matched):
+  bold   -- mean MAE of matched curves (% of y-range)
   small  -- n_detected / n_expected  (red=over, blue=under, black=equal)
+            and mean coverage of the expected curves (missing curves = 0 %)
 
 Output: mae_barcharts/mae_figure.png
 """
@@ -23,6 +25,7 @@ import matplotlib.ticker as ticker
 import numpy as np
 
 from generate_figures import MULTI, STYLES, X, FIG_SIZE, FIG_DPI, overlap_metrics
+from scoring import score
 
 TRACES_DIR = 'lineformer_results'
 OUT_DIR    = 'mae_barcharts'
@@ -78,13 +81,6 @@ def load_traces(stem, set_key):
     return gt, out
 
 
-def trace_mae(tr, gt):
-    x_lo = max(tr[:,0].min(), X[0]); x_hi = min(tr[:,0].max(), X[-1])
-    mask = (X >= x_lo) & (X <= x_hi)
-    y_tr = np.interp(X[mask], tr[:,0], tr[:,1])
-    return min(float(np.mean(np.abs(y_tr - yg[mask]))) for yg in gt) * 100
-
-
 # ── Collect data ───────────────────────────────────────────────────────────────
 # data[set_key][oi][ni] = (mean_mae, n_detected, n_expected)
 
@@ -101,21 +97,28 @@ for sk in SETS:
             valid = [tr for tr in traces if len(tr) >= 5]
             if not valid:
                 continue
-            maes = [trace_mae(tr, gt) for tr in valid]
-            data[sk][oi][ni] = (float(np.mean(maes)), len(traces), n)
-            print(f'  {sk}/{stem}: n_det={len(traces)}, mae={np.mean(maes):.2f}%')
+            r = score([(tr[:, 0], tr[:, 1]) for tr in valid], [(X, y) for y in gt])
+            data[sk][oi][ni] = (r['mean_mae'], len(traces), n, r['mean_coverage'])
+            print(f'  {sk}/{stem}: n_det={len(traces)}, mae={r["mean_mae"]:.2f}%, '
+                  f'cov={r["mean_coverage"]:.0%}, missing={len(r["missing"])}, '
+                  f'extra={len(r["extra"])}')
 
 print('Data collected — plotting...')
+
+# PLOS: Arial in figures (set only after the transforms above, which re-render
+# the test figures with the default font)
+plt.rcParams.update({'font.family': 'Arial', 'mathtext.fontset': 'custom', 'mathtext.rm': 'Arial', 'mathtext.it': 'Arial:italic', 'mathtext.bf': 'Arial:bold'})
 
 
 # ── Plot ───────────────────────────────────────────────────────────────────────
 
-VMAX = 15.0
+VMAX = 20.0
 cmap = mcolors.LinearSegmentedColormap.from_list('mae', ['#ffffff', '#fddbc7', '#f4a582', '#d6604d', '#b2182b'])
 
-fig, axes = plt.subplots(1, 3, figsize=(13, 3.2), sharey=True,
-                         gridspec_kw={'wspace': 0.18, 'left': 0.08,
-                                      'right': 0.88, 'top': 0.92, 'bottom': 0.20})
+# Drawn at final print size (PLOS: 8-12 pt text)
+fig, axes = plt.subplots(1, 3, figsize=(6.5, 2.7), sharey=True,
+                         gridspec_kw={'wspace': 0.12, 'left': 0.06,
+                                      'right': 0.89, 'top': 0.90, 'bottom': 0.15})
 fig.patch.set_facecolor('white')
 
 norm = mcolors.Normalize(vmin=0, vmax=VMAX)
@@ -136,21 +139,23 @@ for col, (sk, sk_lbl) in enumerate(zip(SETS, SET_LABELS)):
             d = data[sk][oi][ni]
             if d is None:
                 continue
-            mae, n_det, n_exp = d
+            mae, n_det, n_exp, cov = d
             # MAE label
-            ax.text(ni, oi - 0.15, f'{mae:.1f}%',
-                    ha='center', va='center', fontsize=11,
+            ax.text(ni, oi - 0.27, f'{mae:.1f}%',
+                    ha='center', va='center', fontsize=8,
                     fontweight='bold', color='black')
             # Count label
             count_color = '#cc0000' if n_det > n_exp else ('#0055cc' if n_det < n_exp else 'black')
-            ax.text(ni, oi + 0.28, f'{n_det}/{n_exp}',
+            ax.text(ni, oi + 0.03, f'{n_det}/{n_exp}',
                     ha='center', va='center', fontsize=8,
                     color=count_color)
+            ax.text(ni, oi + 0.31, f'{cov:.0%}',
+                    ha='center', va='center', fontsize=8, color='0.3')
 
     ax.set_xticks(range(len(N_CURVES)))
-    ax.set_xticklabels([str(n) for n in N_CURVES], fontsize=9)
-    ax.set_xlabel('Expected curves', fontsize=9, labelpad=4)
-    ax.set_title(sk_lbl, fontsize=11, fontweight='bold', pad=7, loc='left')
+    ax.set_xticklabels([str(n) for n in N_CURVES], fontsize=8)
+    ax.set_xlabel('Expected curves', fontsize=8, labelpad=2)
+    ax.set_title(sk_lbl, fontsize=8, fontweight='bold', pad=3, loc='left')
 
     if col != 0:
         ax.tick_params(labelleft=False)
@@ -168,14 +173,15 @@ for col, (sk, sk_lbl) in enumerate(zip(SETS, SET_LABELS)):
 
 # Set y-tick labels after loop so sharey doesn't wipe them
 axes[0].set_yticks(range(len(OVERLAPS)))
-axes[0].set_yticklabels(OV_LABELS, fontsize=12)
+axes[0].set_yticklabels(OV_LABELS, fontsize=8)
 
 # colorbar
-cbar_ax = fig.add_axes([0.90, 0.18, 0.018, 0.64])
+cbar_ax = fig.add_axes([0.905, 0.15, 0.015, 0.75])
 cb = fig.colorbar(matplotlib.cm.ScalarMappable(norm=norm, cmap=cmap), cax=cbar_ax)
-cb.set_label('MAE (fraction of y-range)', fontsize=8)
+cb.set_ticks([0, 5, 10, 15, 20])
+cb.set_label('MAE (% of y-range)', fontsize=8)
 cb.ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f'{v:.0f}%'))
-cb.ax.tick_params(labelsize=8)
+cb.ax.tick_params(labelsize=8, length=2)
 
 os.makedirs(OUT_DIR, exist_ok=True)
 out_path = os.path.join(OUT_DIR, 'mae_figure.png')
@@ -184,7 +190,7 @@ out_path = os.path.join(OUT_DIR, 'mae_figure.png')
 fig.canvas.draw()
 _renderer = fig.canvas.get_renderer()
 _tb = fig.get_tightbbox(_renderer)   # inches
-_save_dpi = 150; _pad_inches = 0.1   # default pad for bbox_inches='tight'
+_save_dpi = 300; _pad_inches = 0.1   # default pad for bbox_inches='tight'
 _ax_win = axes[0].get_window_extent(_renderer)  # display pixels at display DPI
 _disp_dpi = fig.get_dpi()
 _x_px = int((_ax_win.x0 / _disp_dpi - _tb.x0) * _save_dpi + _pad_inches * _save_dpi)
@@ -192,6 +198,6 @@ with open(os.path.join(OUT_DIR, 'mae_figure_boundaries.json'), 'w') as _f:
     import json as _json
     _json.dump({'bw_x': _x_px}, _f)
 
-fig.savefig(out_path, dpi=150, bbox_inches='tight')
+fig.savefig(out_path, dpi=300, bbox_inches='tight')
 plt.close()
 print(f'Saved: {out_path}')
