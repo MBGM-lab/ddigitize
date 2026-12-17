@@ -38,126 +38,19 @@ export function redrawPlotCanvas() {
     ctx.drawImage(uploadedImage, 0, 0);
   }
 
-  paths.forEach((path, pathIndex) => {
+  // Draw inactive paths first and the active path last, so the selected
+  // path's curve, anchors and handles sit on top of every other trace.
+  const drawOrder = paths.map((_, i) => i).filter(i => i !== currentPathIndex);
+  if (paths[currentPathIndex]) drawOrder.push(currentPathIndex);
+
+  drawOrder.forEach(pathIndex => {
+    const path = paths[pathIndex];
     const isActive = pathIndex === currentPathIndex;
-
-    ctx.fillStyle = isActive ? 'blue' : path.color;
-
+    drawPathCurves(ctx, path, isActive, imageScale);
     if (!path.processed || path.extending) {
-      // Draw corner anchor handles (arms + dots) underneath the anchor dots.
-      path.points.forEach(pt => {
-        if (!pt.corner) return;
-        const drawHandle = h => {
-          if (!h) return;
-          const hx = pt.x + h.dx, hy = pt.y + h.dy;
-          ctx.beginPath();
-          ctx.moveTo(pt.x, pt.y);
-          ctx.lineTo(hx, hy);
-          ctx.strokeStyle = 'gray';
-          ctx.lineWidth = 1 / imageScale;
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.arc(hx, hy, 4 / imageScale, 0, Math.PI * 2);
-          ctx.fillStyle = 'purple';
-          ctx.fill();
-        };
-        drawHandle(pt.handleIn);
-        drawHandle(pt.handleOut);
-      });
-
-      // Draw anchor dots on top.
-      path.points.forEach(pt => {
-        const r = 5 / imageScale;
-        ctx.fillStyle = isActive ? 'blue' : path.color;
-        ctx.beginPath();
-        if (pt.corner) {
-          ctx.rect(pt.x - r, pt.y - r, 2 * r, 2 * r);
-        } else if (pt.peak) {
-          // Diamond — visually distinct from smooth (circle) and corner (square)
-          ctx.moveTo(pt.x,     pt.y - r);
-          ctx.lineTo(pt.x + r, pt.y    );
-          ctx.lineTo(pt.x,     pt.y + r);
-          ctx.lineTo(pt.x - r, pt.y    );
-          ctx.closePath();
-        } else {
-          ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
-        }
-        ctx.fill();
-      });
+      drawPathPointMarkers(ctx, path, isActive, imageScale);
     }
-
-    if (path.segments.length) {
-      path.segments.forEach((segment, segIndex) => {
-        ctx.beginPath();
-        ctx.moveTo(segment[0].x, segment[0].y);
-        ctx.bezierCurveTo(
-          segment[1].x, segment[1].y,
-          segment[2].x, segment[2].y,
-          segment[3].x, segment[3].y
-        );
-        ctx.strokeStyle = path.color;
-        ctx.lineWidth = isActive ? 3 / imageScale : 2 / imageScale;
-        ctx.stroke();
-
-        if (isActive) {
-          const isStraight = path.lineType === 'straight';
-          segment.forEach((pt, cpIndex) => {
-            // In straight-line mode handles (cp1, cp2) overlap the anchors — skip them.
-            if (isStraight && (cpIndex === 1 || cpIndex === 2)) return;
-            const isAnchor = cpIndex === 0 || cpIndex === 3;
-            const ptIndex  = cpIndex === 0 ? segIndex : segIndex + 1;
-            const srcPt    = path.points[ptIndex];
-            const isCorner = isAnchor && srcPt?.corner;
-            const isPeak   = isAnchor && srcPt?.peak;
-            const r = 6 / imageScale;
-            ctx.beginPath();
-            ctx.fillStyle = isAnchor ? 'blue' : 'purple';
-            if (isCorner) {
-              ctx.rect(pt.x - r, pt.y - r, 2 * r, 2 * r);
-            } else if (isPeak) {
-              ctx.moveTo(pt.x,     pt.y - r);
-              ctx.lineTo(pt.x + r, pt.y    );
-              ctx.lineTo(pt.x,     pt.y + r);
-              ctx.lineTo(pt.x - r, pt.y    );
-              ctx.closePath();
-            } else {
-              ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
-            }
-            ctx.fill();
-
-            if (cpIndex === 0 && path.points[segIndex]?.symmetric) {
-              ctx.save();
-              ctx.fillStyle = 'white';
-              ctx.font = `${10 / imageScale}px Arial`;
-              ctx.textAlign = 'center';
-              ctx.textBaseline = 'middle';
-              ctx.fillText('S', pt.x, pt.y);
-              ctx.restore();
-            }
-            if (cpIndex === 3 && path.points[segIndex + 1]?.symmetric) {
-              ctx.save();
-              ctx.fillStyle = 'white';
-              ctx.font = `${10 / imageScale}px Arial`;
-              ctx.textAlign = 'center';
-              ctx.textBaseline = 'middle';
-              ctx.fillText('S', pt.x, pt.y);
-              ctx.restore();
-            }
-          });
-
-          if (!isStraight) {
-            ctx.beginPath();
-            ctx.moveTo(segment[0].x, segment[0].y);
-            ctx.lineTo(segment[1].x, segment[1].y);
-            ctx.moveTo(segment[2].x, segment[2].y);
-            ctx.lineTo(segment[3].x, segment[3].y);
-            ctx.strokeStyle = 'gray';
-            ctx.lineWidth = 1 / imageScale;
-            ctx.stroke();
-          }
-        }
-      });
-    }
+    if (isActive) drawActiveSegmentHandles(ctx, path, imageScale);
   });
 
   // Active calibration clicks
@@ -359,4 +252,113 @@ export function redrawPlotCanvas() {
     ctx.restore();
   }
 
+}
+
+function drawShape(ctx, pt, r, kind) {
+  ctx.beginPath();
+  if (kind === 'corner') {
+    ctx.rect(pt.x - r, pt.y - r, 2 * r, 2 * r);
+  } else if (kind === 'peak') {
+    // Diamond — visually distinct from smooth (circle) and corner (square)
+    ctx.moveTo(pt.x,     pt.y - r);
+    ctx.lineTo(pt.x + r, pt.y    );
+    ctx.lineTo(pt.x,     pt.y + r);
+    ctx.lineTo(pt.x - r, pt.y    );
+    ctx.closePath();
+  } else {
+    ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+  }
+}
+
+function pointKind(pt) {
+  return pt?.corner ? 'corner' : pt?.peak ? 'peak' : 'smooth';
+}
+
+function drawPathCurves(ctx, path, isActive, imageScale) {
+  ctx.strokeStyle = path.color;
+  ctx.lineWidth = isActive ? 3 / imageScale : 2 / imageScale;
+  path.segments.forEach(segment => {
+    ctx.beginPath();
+    ctx.moveTo(segment[0].x, segment[0].y);
+    ctx.bezierCurveTo(
+      segment[1].x, segment[1].y,
+      segment[2].x, segment[2].y,
+      segment[3].x, segment[3].y
+    );
+    ctx.stroke();
+  });
+}
+
+// Anchor dots (and corner-anchor handles) of a path that is still being
+// placed or extended.
+function drawPathPointMarkers(ctx, path, isActive, imageScale) {
+  // Corner anchor handles (arms + dots) underneath the anchor dots.
+  path.points.forEach(pt => {
+    if (!pt.corner) return;
+    const drawHandle = h => {
+      if (!h) return;
+      const hx = pt.x + h.dx, hy = pt.y + h.dy;
+      ctx.beginPath();
+      ctx.moveTo(pt.x, pt.y);
+      ctx.lineTo(hx, hy);
+      ctx.strokeStyle = 'gray';
+      ctx.lineWidth = 1 / imageScale;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(hx, hy, 4 / imageScale, 0, Math.PI * 2);
+      ctx.fillStyle = 'purple';
+      ctx.fill();
+    };
+    drawHandle(pt.handleIn);
+    drawHandle(pt.handleOut);
+  });
+
+  const r = 5 / imageScale;
+  ctx.fillStyle = isActive ? 'blue' : path.color;
+  path.points.forEach(pt => {
+    drawShape(ctx, pt, r, pointKind(pt));
+    ctx.fill();
+  });
+}
+
+// Bezier control points and handle arms of the selected path. Drawn after all
+// of its curve segments so no segment stroke covers a handle.
+function drawActiveSegmentHandles(ctx, path, imageScale) {
+  const isStraight = path.lineType === 'straight';
+
+  if (!isStraight) {
+    ctx.beginPath();
+    path.segments.forEach(segment => {
+      ctx.moveTo(segment[0].x, segment[0].y);
+      ctx.lineTo(segment[1].x, segment[1].y);
+      ctx.moveTo(segment[2].x, segment[2].y);
+      ctx.lineTo(segment[3].x, segment[3].y);
+    });
+    ctx.strokeStyle = 'gray';
+    ctx.lineWidth = 1 / imageScale;
+    ctx.stroke();
+  }
+
+  const r = 6 / imageScale;
+  path.segments.forEach((segment, segIndex) => {
+    segment.forEach((pt, cpIndex) => {
+      // In straight-line mode handles (cp1, cp2) overlap the anchors — skip them.
+      if (isStraight && (cpIndex === 1 || cpIndex === 2)) return;
+      const isAnchor = cpIndex === 0 || cpIndex === 3;
+      const srcPt = isAnchor ? path.points[cpIndex === 0 ? segIndex : segIndex + 1] : null;
+      ctx.fillStyle = isAnchor ? 'blue' : 'purple';
+      drawShape(ctx, pt, r, isAnchor ? pointKind(srcPt) : 'smooth');
+      ctx.fill();
+
+      if (isAnchor && srcPt?.symmetric) {
+        ctx.save();
+        ctx.fillStyle = 'white';
+        ctx.font = `${10 / imageScale}px Arial`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('S', pt.x, pt.y);
+        ctx.restore();
+      }
+    });
+  });
 }
