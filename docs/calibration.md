@@ -33,11 +33,17 @@ figures with the origin outside the plot area), use the origin mode:
 1. Calibrate X and Y axes as above, but use any two convenient reference marks on each
    axis — their pixel span sets the scale factor (value span ÷ pixel length); their
    absolute positions do not matter.
-2. Click **Set Origin** and click the point on the image that corresponds to $(0, 0)$.
+2. Enter the real-world value of your reference point in the **X** and **Y** fields next to
+   **Set Origin** (default $(0, 0)$; for example $-85$ and $0$).
+3. Click **Set Origin** and click that point on the image.
+
+The values can also be changed after the point is placed; the calibration updates
+immediately. On a logarithmic axis the origin is not used.
 
 When an origin is set, exported coordinates are computed as
-$(x_\text{pixel} - x_\text{origin}) \times \text{scale}_x$ and
-$(y_\text{pixel} - y_\text{origin}) \times \text{scale}_y$.
+$X_\text{origin} + (x_\text{pixel} - x_\text{origin}) \times \text{scale}_x$ and
+$Y_\text{origin} - (y_\text{pixel} - y_\text{origin}) \times \text{scale}_y$, where
+$(X_\text{origin}, Y_\text{origin})$ are the values you entered (pixel y runs downwards).
 The origin crosshair can be repositioned by dragging it while the calibration panel is open.
 
 ## Logarithmic axes

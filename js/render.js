@@ -115,7 +115,7 @@ export function redrawPlotCanvas() {
       ctx.stroke();
       ctx.fillStyle = xColor;
       ctx.font = `${11 / imageScale}px Arial`;
-      ctx.fillText('(0,0)', o.x + sz + 3 / imageScale, o.y - sz / 2);
+      ctx.fillText(`(${o.vx ?? 0}, ${o.vy ?? 0})`, o.x + sz + 3 / imageScale, o.y - sz / 2);
     }
   }
 

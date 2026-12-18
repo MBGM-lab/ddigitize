@@ -32,6 +32,37 @@ function showError(msg) {
   document.getElementById('errorBanner').style.display = 'block';
 }
 
+// ── Origin helpers ────────────────────────────────────────────────────────────
+// An origin is a pixel position (x, y) with a known real-world value (vx, vy).
+// Files saved before vx/vy existed mean (0, 0).
+
+function originValue(id, fallback = 0) {
+  const v = parseFloat(document.getElementById(id).value);
+  return Number.isFinite(v) ? v : fallback;   // field empty or half-typed
+}
+
+function showOriginStatus() {
+  const o = state.calibrationOriginPoint;
+  document.getElementById('originStatus').textContent = o
+    ? `Origin ✓ (${o.vx ?? 0}, ${o.vy ?? 0}) at (${Math.round(o.x)}, ${Math.round(o.y)}) px` : '';
+}
+
+function setOriginPoint(coords) {
+  const origin = { x: coords.x, y: coords.y, vx: originValue('originXVal'), vy: originValue('originYVal') };
+  state.calibrationOriginPoint = origin;
+  if (state.coordinateSystem) state.coordinateSystem.origin = { ...origin };
+  showOriginStatus();
+}
+
+// Load the saved origin (or none) into the panel.
+function syncOriginPanel() {
+  const o = state.coordinateSystem?.origin;
+  state.calibrationOriginPoint = o ? { ...o } : null;
+  document.getElementById('originXVal').value = o?.vx ?? 0;
+  document.getElementById('originYVal').value = o?.vy ?? 0;
+  showOriginStatus();
+}
+
 function updateCalibrationInfo() {
   const infoSpan = document.getElementById('calibrationInfo');
   const cs = state.coordinateSystem;
@@ -88,13 +119,9 @@ function handleClick(e) {
 
   if (state.calibrationMode) {
     if (state.calibrationAxis === 'origin') {
-      const origin = { x: coords.x, y: coords.y };
-      state.calibrationOriginPoint = origin;
-      if (state.coordinateSystem) state.coordinateSystem.origin = origin;
+      setOriginPoint(coords);
       state.calibrationMode = false;
       state.calibrationAxis = null;
-      document.getElementById('originStatus').textContent =
-        `Origin ✓ (${Math.round(coords.x)}, ${Math.round(coords.y)}) px`;
       document.getElementById('calibrationStatus').textContent = 'Origin set.';
       updateCalibrationInfo();
       redrawPlotCanvas();
@@ -728,11 +755,7 @@ state.plotCanvas.addEventListener('mousemove', e => {
   }
   if (draggingOrigin) {
     didDrag = true;
-    const origin = { x: coords.x, y: coords.y };
-    state.calibrationOriginPoint = origin;
-    if (state.coordinateSystem) state.coordinateSystem.origin = { ...origin };
-    document.getElementById('originStatus').textContent =
-      `Origin ✓ (${Math.round(coords.x)}, ${Math.round(coords.y)}) px`;
+    setOriginPoint(coords);
     redrawPlotCanvas();
     return;
   }
@@ -1121,10 +1144,7 @@ document.getElementById('calibrateBtn').addEventListener('click', () => {
     // Panel pushes the canvas down: resize and re-fit the image to the new canvas
     relayoutAndFit();
     // Load existing origin into temp state
-    state.calibrationOriginPoint = cs?.origin ? { ...cs.origin } : null;
-    document.getElementById('originStatus').textContent = state.calibrationOriginPoint
-      ? `Origin ✓ (${Math.round(state.calibrationOriginPoint.x)}, ${Math.round(state.calibrationOriginPoint.y)}) px`
-      : '';
+    syncOriginPanel();
     syncAxisInputs('x');
     syncAxisInputs('y');
     if (!cs?.xAxisCustom) startAxisCalibration('x');
@@ -1208,7 +1228,9 @@ function commitAxis(axis) {
     return false;
   }
 
-  if (!state.coordinateSystem) state.coordinateSystem = { isCustom: true };
+  // After Clear Axes there is no object yet; keep an origin placed before the axes.
+  if (!state.coordinateSystem)
+    state.coordinateSystem = { isCustom: true, origin: state.calibrationOriginPoint ? { ...state.calibrationOriginPoint } : null };
   const cs = state.coordinateSystem;
   cs.isCustom = true;
   // Log may have been ticked before this object existed, so take the flags from the checkboxes.
@@ -1244,11 +1266,21 @@ function commitAxis(axis) {
 document.getElementById('setXAxis').addEventListener('click', () => startAxisCalibration('x'));
 document.getElementById('setYAxis').addEventListener('click', () => startAxisCalibration('y'));
 
+// Editing the origin's values updates an already placed origin immediately.
+['originXVal', 'originYVal'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => {
+    const o = state.calibrationOriginPoint;
+    if (!o || !Number.isFinite(parseFloat(document.getElementById(id).value))) return;
+    setOriginPoint(o);
+    redrawPlotCanvas();
+  });
+});
+
 document.getElementById('setOriginBtn').addEventListener('click', () => {
   state.calibrationMode = true;
   state.calibrationAxis = 'origin';
   state.calibrationPoints = [];
-  document.getElementById('calibrationStatus').textContent = 'Click the origin (0,0) on the image';
+  document.getElementById('calibrationStatus').textContent = 'Click the point on the image that has the X, Y values given next to Set Origin';
   redrawPlotCanvas();
   updateButtonStates();
 });
@@ -1282,8 +1314,7 @@ function clearCoordinateSystem() {
   state.calibrationMode = false;
   state.calibrationAxis = null;
   state.calibrationPoints = [];
-  state.calibrationOriginPoint = null;
-  document.getElementById('originStatus').textContent = '';
+  syncOriginPanel();   // coordinateSystem is null here, so this clears the origin
   document.getElementById('xLogScale').checked = false;
   document.getElementById('yLogScale').checked = false;
   document.getElementById('calibrationPanel').style.display = 'none';
@@ -1531,6 +1562,7 @@ async function loadSession(data) {
     state.coordinateSystem = data.coordinate_system;
     document.getElementById('xLogScale').checked = !!state.coordinateSystem.logX;
     document.getElementById('yLogScale').checked = !!state.coordinateSystem.logY;
+    syncOriginPanel();
     updateCalibrationInfo();
   }
 

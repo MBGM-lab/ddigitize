@@ -11,7 +11,7 @@ export function transformToRealCoordinates(pt, cs = state.coordinateSystem) {
   if (!cs || !cs.xAxis || !cs.yAxis) return { x: pt.x, y: -pt.y };
 
   // If an origin is set, use scale bar mode: axes define scale factor only,
-  // and the origin defines (0,0). Scale = (v2-v1) / pixel_distance of the axis line.
+  // and the origin point has the known value (vx, vy), by default (0,0). Scale = (v2-v1) / pixel_distance of the axis line.
   // A log axis has no zero, so it always uses its two reference points instead.
   const useLogX = cs.logX && isValidLogRange(cs.xAxis);
   const useLogY = cs.logY && isValidLogRange(cs.yAxis);
@@ -21,8 +21,8 @@ export function transformToRealCoordinates(pt, cs = state.coordinateSystem) {
     const yPixelLen = Math.hypot(cs.yAxis.p2.x - cs.yAxis.p1.x, cs.yAxis.p2.y - cs.yAxis.p1.y);
     if (xPixelLen === 0 || yPixelLen === 0) return { x: pt.x, y: -pt.y };
     originPt = {
-      x: (pt.x - cs.origin.x) * (cs.xAxis.v2 - cs.xAxis.v1) / xPixelLen,
-      y: -(pt.y - cs.origin.y) * (cs.yAxis.v2 - cs.yAxis.v1) / yPixelLen,
+      x: (cs.origin.vx ?? 0) + (pt.x - cs.origin.x) * (cs.xAxis.v2 - cs.xAxis.v1) / xPixelLen,
+      y: (cs.origin.vy ?? 0) - (pt.y - cs.origin.y) * (cs.yAxis.v2 - cs.yAxis.v1) / yPixelLen,
     };
     if (!useLogX && !useLogY) return originPt;
   }

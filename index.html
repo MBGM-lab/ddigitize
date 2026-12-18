@@ -530,7 +530,9 @@
       <label title="Treat the Y axis as logarithmic"><input type="checkbox" id="yLogScale"> Log</label>
     </div>
     <div class="calib-row">
-      <button id="setOriginBtn" title="Optional: click a point on the image to define (0,0). When set, axis lines act as scale bars — their value span ÷ pixel length gives the scale factor.">Set Origin</button>
+      <button id="setOriginBtn" title="Optional: click a point on the image whose value is known (X and Y fields to the right, default 0, 0). When set, axis lines act as scale bars — their value span ÷ pixel length gives the scale factor.">Set Origin</button>
+      <label title="The real-world X value at the origin point (not used on a log X axis)">X: <input type="number" id="originXVal" value="0" step="any"></label>
+      <label title="The real-world Y value at the origin point (not used on a log Y axis)">Y: <input type="number" id="originYVal" value="0" step="any"></label>
       <button id="resetCalibrate" title="Clear all axis calibration and revert to raw pixel coordinates">Reset to Default</button>
       <button id="closeCalibrate" title="Close this panel without changing the calibration">Close</button>
       <label title="Project points onto the actual axis direction, correcting for tilted axis lines">
