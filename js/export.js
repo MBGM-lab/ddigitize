@@ -30,7 +30,8 @@ export function transformToRealCoordinates(pt, cs = state.coordinateSystem) {
   // Standard mode: project point onto axis vectors and interpolate.
   const xa = cs.xAxis;
   const ya = cs.yAxis;
-  const tiltedAxes = document.getElementById('ignoreTilt')?.checked;
+  // Stored with the calibration; files saved before that fall back to the checkbox.
+  const tiltedAxes = cs.tilted ?? !!document.getElementById('ignoreTilt')?.checked;
 
   let xProj, yProj;
   if (tiltedAxes) {

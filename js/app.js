@@ -1236,6 +1236,7 @@ function commitAxis(axis) {
   // Log may have been ticked before this object existed, so take the flags from the checkboxes.
   cs.logX = document.getElementById('xLogScale').checked;
   cs.logY = document.getElementById('yLogScale').checked;
+  cs.tilted = document.getElementById('ignoreTilt').checked;
   const isNew = !cs[axis + 'AxisCustom'];
   cs[axis + 'Axis'] = { p1: { ...pts[0] }, p2: { ...pts[1] }, v1, v2 };
   cs[axis + 'AxisCustom'] = true;
@@ -1307,7 +1308,10 @@ document.getElementById('yLogScale').addEventListener('change', e => {
   commitAxis('y');
   redrawPlotCanvas();
 });
-document.getElementById('ignoreTilt').addEventListener('change', () => redrawPlotCanvas());
+document.getElementById('ignoreTilt').addEventListener('change', e => {
+  if (state.coordinateSystem) state.coordinateSystem.tilted = e.target.checked;
+  redrawPlotCanvas();
+});
 
 function clearCoordinateSystem() {
   state.coordinateSystem = null;
@@ -1562,6 +1566,10 @@ async function loadSession(data) {
     state.coordinateSystem = data.coordinate_system;
     document.getElementById('xLogScale').checked = !!state.coordinateSystem.logX;
     document.getElementById('yLogScale').checked = !!state.coordinateSystem.logY;
+    // Older files do not record the tilt setting: keep whatever is ticked now.
+    const tiltBox = document.getElementById('ignoreTilt');
+    state.coordinateSystem.tilted ??= tiltBox.checked;
+    tiltBox.checked = state.coordinateSystem.tilted;
     syncOriginPanel();
     updateCalibrationInfo();
   }

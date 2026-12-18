@@ -18,7 +18,8 @@ Click **Load session** in the toolbar and select a previously exported JSON file
 *ddigitize* will:
 
 1. Restore the coordinate system calibration stored in the file (X and Y axes, log scale
-   flags, origin, tilted-axes mode).
+   flags, origin, tilted-axes mode). Files saved before the tilted-axes setting was stored keep
+   whatever is currently ticked, so tick **Tilted axes** again if you used it.
 2. Recreate every path with its name, colour, anchor positions, and smooth Bézier curves,
    all in image-pixel space.
 
