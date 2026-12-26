@@ -120,7 +120,7 @@ def main():
 
     plt.tight_layout()
     os.makedirs(args.output, exist_ok=True)
-    out = os.path.join(args.output, 'quality_heatmap.png')  # used in figure_LineFormer_results
+    out = os.path.join(args.output, 'quality_heatmap.png')
     fig.savefig(out, format='png', bbox_inches='tight', dpi=150)
     plt.close()
     print(f'Saved: {out}')
