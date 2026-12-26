@@ -32,8 +32,8 @@ from scipy.spatial import cKDTree
 CKPT       = "/home/HDD-drive/Repos/LineFormer/iter_3000.pth"
 CONFIG     = "/home/HDD-drive/Repos/LineFormer/lineformer_swin_t_config.py"
 DEVICE     = "cpu"
-INPUT_DIR  = "/home/HDD-drive/Repos/lineformer_test"
-OUTPUT_CSV = "/home/HDD-drive/Repos/lineformer_results/gt_comparison.csv"
+INPUT_DIR  = "lineformer_test"
+OUTPUT_CSV = "lineformer_results/gt_comparison.csv"
 
 # A GT-assignment change must persist for at least this many consecutive
 # detected-trace points before it is counted as a real transition.

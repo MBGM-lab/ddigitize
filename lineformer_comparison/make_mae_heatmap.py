@@ -1,149 +1,152 @@
 """
-Render the LineFormer MAE heatmap (mae_heatmap.png).
+MAE heatmap summarising all LineFormer results.
 
-Reads lineformer_mae.csv produced by run_lineformer_mae.py and writes a
-three-panel heatmap matching the layout of quality_heatmap.png.
+Rows:    12 figure types  (n_curves × overlap, grouped by n_curves)
+Columns: 3 input styles   (bw / bw_solid / color)
+Cell:    mean matched-GT MAE (%) across all traces for that (stem, style)
 
-Each cell shows:
-  bold   -- MAE as a percentage of the full amplitude range (0–1)
-  small  -- detected / expected  (over-detection visible as n > expected)
-
-Usage:
-  python make_mae_heatmap.py \\
-      [--input  lineformer_results/lineformer_mae.csv] \\
-      [--output lineformer_results]
+Output
+------
+  mae_barcharts/mae_heatmap.png
 """
 
-import argparse
-import csv
-import os
+import json, os, sys
+sys.path.insert(0, os.path.dirname(__file__))
 
 import matplotlib
 matplotlib.use('Agg')
-import matplotlib.colors as mcolors
 import matplotlib.pyplot as plt
+import matplotlib.ticker as ticker
 import numpy as np
 
-SETS       = ['bw', 'bw_solid', 'color']
-SET_LABELS = {'bw': 'BW Dashed', 'bw_solid': 'BW Solid', 'color': 'Color'}
-COUNTS     = [2, 4, 8, 12]
-OVERLAPS   = ['none', 'partial', 'heavy']
-OV_LABELS  = {'none': 'A', 'partial': 'B', 'heavy': 'C'}
+from generate_figures import MULTI, STYLES, X, FIG_SIZE, FIG_DPI, overlap_metrics
+
+TRACES_DIR = 'lineformer_results'
+OUT_DIR    = 'mae_barcharts'
+
+OVERLAPS = ['no_overlap', 'partial_overlap', 'heavy_overlap']
+OV_SHORT = ['No\noverlap', 'Partial\noverlap', 'Heavy\noverlap']
+SETS     = ['bw', 'bw_solid', 'color']
+SET_LABELS = ['BW\ndashed', 'BW\nsolid', 'Color']
+N_CURVES = [2, 4, 8, 12]
+PREFIX   = {2: 'two', 4: 'four', 8: 'eight', 12: 'twelve'}
 
 
-def load_csv(path):
-    data = {s: {n: {o: None for o in OVERLAPS} for n in COUNTS} for s in SETS}
-    with open(path) as f:
-        for row in csv.DictReader(f):
-            s   = row['set']
-            n   = int(row['n_expected'])
-            ov  = row['overlap']
-            mae = row['mae_mean']
-            if n in COUNTS:
-                data[s][n][ov] = {
-                    'n_detected': int(row['n_detected']),
-                    'n_expected': n,
-                    'mae':        float(mae) if mae != '' else float('nan'),
-                    'mae_missed': int(row['mae_missed']),
-                }
-    return data
+# ── Coordinate transform ───────────────────────────────────────────────────────
+
+def build_transform(gt_curves, style_fn):
+    n = len(gt_curves)
+    _, score = overlap_metrics(gt_curves)
+    fig, ax = plt.subplots(figsize=FIG_SIZE, dpi=FIG_DPI)
+    fig.patch.set_facecolor('white'); ax.set_facecolor('white')
+    ax.spines[['top', 'right']].set_visible(False)
+    for i, (y, lbl) in enumerate(zip(gt_curves, [chr(65+i) for i in range(n)])):
+        ax.plot(X, y, label=lbl, **style_fn(i, n))
+    ax.set_xlabel('Time (s)'); ax.set_ylabel('Amplitude'); ax.set_xlim(-0.5, 10.5)
+    ax.xaxis.set_major_locator(ticker.MultipleLocator(2))
+    ax.xaxis.set_minor_locator(ticker.NullLocator())
+    ax.yaxis.set_major_locator(ticker.MultipleLocator(0.2))
+    ax.yaxis.set_minor_locator(ticker.NullLocator())
+    ax.legend(loc='upper right', ncol=2 if n >= 8 else 1, fontsize='x-small')
+    ax.set_title(f'{n} curves  |  overlap={score:.2f}')
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    tb = fig.get_tightbbox(renderer)
+    pad_px = 0.1 * FIG_DPI; tb_x0_px = tb.x0 * FIG_DPI; tb_y1_px = tb.y1 * FIG_DPI
+    trans_inv = ax.transData.inverted(); plt.close(fig)
+    def convert(pts):
+        return trans_inv.transform(np.column_stack(
+            [(pts[:,0]-pad_px)+tb_x0_px, tb_y1_px-(pts[:,1]-pad_px)]))
+    return convert
+
+def load_traces(stem, set_key):
+    gt = MULTI[stem]
+    convert = build_transform(gt, STYLES[set_key])
+    with open(os.path.join(TRACES_DIR, set_key, f'{stem}_traces.json')) as f:
+        raw = json.load(f)
+    out = []
+    for ds in raw:
+        pts = np.array([[p['x'], p['y']] for p in ds], dtype=float)
+        d = convert(pts); order = np.argsort(d[:,0]); d = d[order]
+        mask = (d[:,0] >= X[0]-0.05) & (d[:,0] <= X[-1]+0.05)
+        d = d[mask]; d[:,0] = np.clip(d[:,0], X[0], X[-1])
+        out.append(d)
+    return gt, out
+
+def trace_mae(tr, gt):
+    x_lo = max(tr[:,0].min(), X[0]); x_hi = min(tr[:,0].max(), X[-1])
+    mask = (X >= x_lo) & (X <= x_hi)
+    y_tr = np.interp(X[mask], tr[:,0], tr[:,1])
+    return min(float(np.mean(np.abs(y_tr - yg[mask]))) for yg in gt) * 100
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--input',
-                        default='/home/HDD-drive/Repos/lineformer_results/lineformer_mae.csv')
-    parser.add_argument('--output',
-                        default='/home/HDD-drive/Repos/Bezier_curve_and_svgpathtool/App/Manuscript/Figures')
-    args = parser.parse_args()
+# ── Build matrix ───────────────────────────────────────────────────────────────
+# rows: N_CURVES × OVERLAPS  (12 rows)
+# cols: SETS                  (3 cols)
 
-    data = load_csv(args.input)
+n_rows = len(N_CURVES) * len(OVERLAPS)   # 12
+n_cols = len(SETS)                        # 3
+matrix = np.full((n_rows, n_cols), np.nan)
 
-    plt.rcParams.update({'font.family': 'sans-serif'})
-    mae_cmap = mcolors.LinearSegmentedColormap.from_list(
-        'mae', ['#f5f7fa', '#fdd0a2', '#e34948'])
+row_labels = []
+for ni, n in enumerate(N_CURVES):
+    for oi, ov in enumerate(OVERLAPS):
+        stem = f'{PREFIX[n]}_{ov}'
+        row  = ni * len(OVERLAPS) + oi
+        row_labels.append(f'{n} curves\n{OV_SHORT[oi]}')
+        for ci, sk in enumerate(SETS):
+            json_path = os.path.join(TRACES_DIR, sk, f'{stem}_traces.json')
+            if not os.path.exists(json_path):
+                continue
+            gt, traces = load_traces(stem, sk)
+            maes = [trace_mae(tr, gt) for tr in traces if len(tr) >= 5]
+            if maes:
+                matrix[row, ci] = np.mean(maes)
 
-    fig, axes = plt.subplots(1, 3, figsize=(10.5, 3.4), sharey=True,
-                             gridspec_kw={'right': 0.91})
-    fig.patch.set_facecolor('white')
-    cbar_ax = fig.add_axes([0.93, 0.18, 0.020, 0.62])
-
-    vmax = 0.14   # 14 % — matches the observed range
-
-    for ax, set_key in zip(axes, SETS):
-        mae_mat = np.full((len(OVERLAPS), len(COUNTS)), np.nan)
-        for i, ov in enumerate(OVERLAPS):
-            for j, n in enumerate(COUNTS):
-                d = data[set_key][n][ov]
-                if d is not None and not np.isnan(d['mae']):
-                    mae_mat[i, j] = d['mae']
-
-        im = ax.imshow(mae_mat, cmap=mae_cmap, vmin=0, vmax=vmax, aspect='auto')
-
-        for i in range(len(OVERLAPS)):
-            for j in range(len(COUNTS)):
-                d = data[set_key][COUNTS[j]][OVERLAPS[i]]
-                if d is None:
-                    continue
-
-                mae_pct = d['mae'] * 100 if not np.isnan(d['mae']) else float('nan')
-                det, exp = d['n_detected'], d['n_expected']
-
-                # Bold line: MAE %
-                ax.text(j, i - 0.08, f'{mae_pct:.1f}%',
-                        ha='center', va='center',
-                        fontsize=10, color='#0c1117', fontweight='bold')
-
-                # Small line: detected / expected  (flag over/under detection)
-                det_label = f'{det}/{exp}'
-                if det > exp:
-                    det_color = '#c62828'   # red for over-detection
-                elif det < exp:
-                    det_color = '#1565c0'   # blue for under-detection
-                else:
-                    det_color = '#0c1117'
-
-                ax.text(j, i + 0.30, det_label,
-                        ha='center', va='center',
-                        fontsize=7.5, color=det_color, alpha=0.92,
-                        fontweight='bold' if det != exp else 'normal')
-
-        ax.set_xticks(range(len(COUNTS)))
-        ax.set_xticklabels([str(n) for n in COUNTS], fontsize=9)
-        ax.set_xlabel('Expected curves', fontsize=9, labelpad=4)
-        ax.set_title(SET_LABELS[set_key], fontsize=11, fontweight='600',
-                     pad=7, loc='left')
-
-        if ax is axes[0]:
-            ax.set_yticks(range(len(OVERLAPS)))
-            ax.set_yticklabels([OV_LABELS[o] for o in OVERLAPS],
-                               fontsize=11, fontweight='bold')
-
-        for i in range(len(OVERLAPS)):
-            for j in range(len(COUNTS)):
-                ax.add_patch(plt.Rectangle(
-                    (j - 0.5, i - 0.5), 1, 1,
-                    fill=False, edgecolor='white', linewidth=1.5))
-
-    cb = fig.colorbar(im, cax=cbar_ax)
-    cb.set_label('MAE\n(fraction of y-range)', fontsize=8)
-    cb.ax.yaxis.set_major_formatter(
-        matplotlib.ticker.FuncFormatter(lambda v, _: f'{v*100:.0f}%'))
-    cb.ax.tick_params(labelsize=8)
-
-    fig.suptitle(
-        'Tracing accuracy: MAE vs ground truth  '
-        '(small text = detected/expected, red = over-detected, blue = under-detected)',
-        fontsize=9, y=1.02, x=0.45)
-
-    plt.tight_layout()
-    os.makedirs(args.output, exist_ok=True)
-    out = os.path.join(args.output, 'mae_heatmap.png')
-    fig.savefig(out, format='png', bbox_inches='tight', dpi=150)
-    plt.close()
-    print(f'Saved: {out}')
+print('Matrix built.')
 
 
-if __name__ == '__main__':
-    main()
+# ── Plot ───────────────────────────────────────────────────────────────────────
+
+fig, ax = plt.subplots(figsize=(5, 9))
+fig.patch.set_facecolor('white')
+
+im = ax.imshow(matrix, aspect='auto', cmap='YlOrRd',
+               vmin=0, vmax=np.nanpercentile(matrix, 95))
+
+# cell annotations
+for r in range(n_rows):
+    for c in range(n_cols):
+        v = matrix[r, c]
+        if not np.isnan(v):
+            # pick white or black text depending on cell brightness
+            norm_v = v / np.nanpercentile(matrix, 95)
+            txt_color = 'white' if norm_v > 0.6 else 'black'
+            ax.text(c, r, f'{v:.2f}%', ha='center', va='center',
+                    fontsize=8.5, color=txt_color, fontweight='bold')
+
+# axes
+ax.set_xticks(range(n_cols))
+ax.set_xticklabels(SET_LABELS, fontsize=10)
+ax.set_yticks(range(n_rows))
+ax.set_yticklabels(row_labels, fontsize=8.5)
+
+# separator lines between n_curves groups
+for ni in range(1, len(N_CURVES)):
+    y = ni * len(OVERLAPS) - 0.5
+    ax.axhline(y, color='white', lw=2)
+
+# colourbar
+cbar = fig.colorbar(im, ax=ax, fraction=0.03, pad=0.02)
+cbar.set_label('Mean MAE (% of y-range)', fontsize=9)
+
+ax.set_title('LineFormer MAE — all conditions', fontsize=12, fontweight='bold', pad=10)
+ax.tick_params(top=True, bottom=False, labeltop=True, labelbottom=False)
+ax.xaxis.set_label_position('top')
+
+fig.tight_layout()
+os.makedirs(OUT_DIR, exist_ok=True)
+out_path = os.path.join(OUT_DIR, 'mae_heatmap.png')
+fig.savefig(out_path, dpi=150, bbox_inches='tight')
+plt.close()
+print(f'Saved: {out_path}')

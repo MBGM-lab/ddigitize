@@ -29,8 +29,8 @@ from scipy.optimize import linear_sum_assignment
 
 from generate_figures import MULTI, STYLES, X, FIG_SIZE, FIG_DPI, overlap_metrics
 
-TRACES_DIR = "/home/HDD-drive/Repos/lineformer_results_black"
-OUTPUT_CSV = "/home/HDD-drive/Repos/lineformer_results/lineformer_mae.csv"
+TRACES_DIR = "lineformer_results"
+OUTPUT_CSV = "lineformer_results/lineformer_mae.csv"
 
 # Minimum consecutive points required before counting a GT-assignment switch
 MIN_RUN = 8
@@ -66,7 +66,8 @@ def build_img_to_data(gt_curves, style_fn):
     """
     n = len(gt_curves)
     _, score = overlap_metrics(gt_curves)
-    fig, ax = plt.subplots(figsize=FIG_SIZE)
+    # Render at FIG_DPI so tight bbox matches the saved PNG exactly (scale = 1)
+    fig, ax = plt.subplots(figsize=FIG_SIZE, dpi=FIG_DPI)
     fig.patch.set_facecolor('white')
     ax.set_facecolor('white')
     ax.spines[['top', 'right']].set_visible(False)
@@ -88,18 +89,16 @@ def build_img_to_data(gt_curves, style_fn):
 
     fig.canvas.draw()
     renderer  = fig.canvas.get_renderer()
-    tb        = fig.get_tightbbox(renderer)       # tight bbox in INCHES
-    scale     = FIG_DPI / fig.dpi                 # 150 / 100 = 1.5
-    pad_px    = 0.1 * FIG_DPI                     # default pad_inches=0.1 → 15 px
-    tb_x0_px  = tb.x0 * fig.dpi                   # left edge of tight bbox in display px
-    tb_y1_px  = tb.y1 * fig.dpi                   # top edge of tight bbox in display px
+    tb        = fig.get_tightbbox(renderer)   # tight bbox in INCHES
+    pad_px    = 0.1 * FIG_DPI                 # default pad_inches=0.1 → 15 px
+    tb_x0_px  = tb.x0 * FIG_DPI
+    tb_y1_px  = tb.y1 * FIG_DPI
     trans_inv = ax.transData.inverted()
 
-    # Convert all traces while figure is still open (trans_inv may be lazy)
     def convert(img_pts):
         """img_pts: (N, 2) array of (img_x, img_y)."""
-        disp_x = (img_pts[:, 0] - pad_px) / scale + tb_x0_px
-        disp_y = tb_y1_px - (img_pts[:, 1] - pad_px) / scale
+        disp_x = (img_pts[:, 0] - pad_px) + tb_x0_px
+        disp_y = tb_y1_px - (img_pts[:, 1] - pad_px)
         return trans_inv.transform(np.column_stack([disp_x, disp_y]))
 
     plt.close(fig)
@@ -118,11 +117,13 @@ def convert_traces(raw_traces, img_to_data_fn):
             continue
         pts = np.array([[p['x'], p['y']] for p in ds], dtype=float)
         data = img_to_data_fn(pts)
-        # Sort by x and keep only points within the GT domain
         order = np.argsort(data[:, 0])
         data  = data[order]
-        mask  = (data[:, 0] >= X[0]) & (data[:, 0] <= X[-1])
-        out.append(data[mask])
+        # Slightly wider clip so edge points just outside [0,10] aren't lost
+        mask  = (data[:, 0] >= X[0] - 0.05) & (data[:, 0] <= X[-1] + 0.05)
+        data  = data[mask]
+        data[:, 0] = np.clip(data[:, 0], X[0], X[-1])
+        out.append(data)
     return out
 
 

@@ -14,8 +14,8 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
-CSV  = '/home/HDD-drive/Repos/lineformer_results/quality_scores.csv'
-OUT  = '/home/HDD-drive/Repos/lineformer_results/quality_scatter.png'
+CSV  = 'lineformer_results/quality_scores.csv'
+OUT  = 'lineformer_results/quality_scatter.png'
 
 # ── Palette (slots 1-3, all-pairs validated light mode) ───────────────────────
 OVERLAP_COLOR = {

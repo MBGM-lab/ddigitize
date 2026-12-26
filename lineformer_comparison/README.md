@@ -60,14 +60,14 @@ lineformer_test/              ← test images (input, read-only)
   example_data/               ← real example figures (dose-response, ephys, timeseries)
 
 lineformer_results/           ← coloured-trace output + quality CSV + figures
-lineformer_results_black/     ← black-trace output + JSON trace data
+lineformer_results/     ← black-trace output + JSON trace data
 ```
 
 Create the output directories:
 
 ```bash
 mkdir -p lineformer_results/{bw,bw_solid,color}
-mkdir -p lineformer_results_black/{bw,bw_solid,color}
+mkdir -p lineformer_results/{bw,bw_solid,color}
 ```
 
 All paths are hardcoded in the scripts. Edit the constants at the top of each script if your layout differs.
@@ -170,8 +170,8 @@ python run_batch_black.py
 ```
 
 Output per figure:
-- `lineformer_results_black/<set>/<stem>.png`
-- `lineformer_results_black/<set>/<stem>_traces.json`
+- `lineformer_results/<set>/<stem>.png`
+- `lineformer_results/<set>/<stem>_traces.json`
 
 ---
 
@@ -256,8 +256,8 @@ Expected runtime on CPU: ~2–5 minutes per batch script (45 figures × ~3 s/fig
 |--------|---------|-------|--------|
 | `generate_figures.py` | Generate synthetic test figures | — | `lineformer_test/` |
 | `run_batch.py` | Coloured-line batch inference | `lineformer_test/**` | `lineformer_results/**` |
-| `run_batch_black.py` | Black-line batch inference + JSON export | `lineformer_test/{bw,bw_solid,color}/` | `lineformer_results_black/**` |
-| `run_quality.py` | Kink + CSR quality analysis | `lineformer_results_black/**_traces.json` | `lineformer_results/quality_scores.csv` |
+| `run_batch_black.py` | Black-line batch inference + JSON export | `lineformer_test/{bw,bw_solid,color}/` | `lineformer_results/**` |
+| `run_quality.py` | Kink + CSR quality analysis | `lineformer_results/**_traces.json` | `lineformer_results/quality_scores.csv` |
 | `make_quality_heatmap.py` | Three-panel quality heatmap (main figure) | `quality_scores.csv` | `quality_heatmap.png` |
 | `make_quality_plot.py` | Quality scatter plot (CSR vs kink count) | `quality_scores.csv` | `quality_scatter.png` |
 | `make_kink_figure.py` | Kink detection illustration | — (synthetic) | `kink_detection_figure.png` |

@@ -9,7 +9,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
 STEP = 10
-OUT  = '/home/HDD-drive/Repos/lineformer_results/csr_validation.png'
+OUT  = 'lineformer_results/csr_validation.png'
 
 
 def turning_angles(xs, ys, step=STEP):

@@ -49,10 +49,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--input',
-                        default='/home/HDD-drive/Repos/lineformer_results/quality_scores.csv',
+                        default='lineformer_results/quality_scores.csv',
                         help='Input CSV from run_quality.py')
     parser.add_argument('--output',
-                        default='/home/HDD-drive/Repos/lineformer_results',
+                        default='lineformer_results',
                         help='Output directory')
     args = parser.parse_args()
 

@@ -21,8 +21,8 @@ sys.path.insert(0, os.path.dirname(__file__))
 import numpy as np
 
 # Load pre-computed trace JSONs saved by run_batch_black.py
-TRACES_DIR = "/home/HDD-drive/Repos/lineformer_results_black"
-OUTPUT_CSV = "/home/HDD-drive/Repos/lineformer_results/quality_scores.csv"
+TRACES_DIR = "lineformer_results"
+OUTPUT_CSV = "lineformer_results/quality_scores.csv"
 
 STEP        = 10   # subsample interval (matches mask_kp_sample_interval)
 ANGLE_THRESH = 45  # degrees — used for binary kinked/clean classification

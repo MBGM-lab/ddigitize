@@ -5,8 +5,8 @@ import cv2
 import infer
 import line_utils
 
-INPUT_DIR = "/home/HDD-drive/Repos/lineformer_test"
-OUTPUT_DIR = "/home/HDD-drive/Repos/lineformer_results"
+INPUT_DIR = "lineformer_test"
+OUTPUT_DIR = "lineformer_results"
 
 CKPT = "/home/HDD-drive/Repos/LineFormer/iter_3000.pth"
 CONFIG = "/home/HDD-drive/Repos/LineFormer/lineformer_swin_t_config.py"

@@ -14,7 +14,7 @@ STEP   = 25    # keypoint spacing (index units)
 THRESH = 45    # kink angle threshold (degrees)
 N      = 450   # points per trace
 X      = np.linspace(0, 10, N)
-OUT    = '/home/HDD-drive/Repos/lineformer_results/kink_detection_figure.png'
+OUT    = 'lineformer_results/kink_detection_figure.png'
 
 def gauss(x, mu, sig, amp=2.0):
     return amp * np.exp(-0.5 * ((x - mu) / sig) ** 2)

@@ -3,7 +3,7 @@
 Re-draw stored LineFormer tracings in distinct colors using pre-computed JSON
 trace data (produced by run_batch_black.py). No model inference is needed.
 
-Reads:  lineformer_results_black/<set>/<stem>_traces.json
+Reads:  lineformer_results/<set>/<stem>_traces.json
         lineformer_test/<set>/<stem>.png   (original image)
 Writes: lineformer_results/<set>/<stem>.png
 """
@@ -13,9 +13,9 @@ sys.path.insert(0, os.path.dirname(__file__))
 import cv2
 import line_utils
 
-TEST_DIR   = "/home/HDD-drive/Repos/lineformer_test"
-JSON_DIR   = "/home/HDD-drive/Repos/lineformer_results_black"
-OUTPUT_DIR = "/home/HDD-drive/Repos/lineformer_results"
+TEST_DIR   = "lineformer_test"
+JSON_DIR   = "lineformer_results"
+OUTPUT_DIR = "lineformer_results"
 SETS       = ["bw", "bw_solid", "color"]
 
 for set_name in SETS:

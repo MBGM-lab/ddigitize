@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Run LineFormer on all test figures and save results with black traced lines.
-Output: lineformer_results_black/<set>/<stem>.png
+Output: lineformer_results/<set>/<stem>.png
 """
 import sys, os, glob, json
 sys.path.insert(0, os.path.dirname(__file__))
@@ -11,8 +11,8 @@ import numpy as np
 import infer
 import line_utils
 
-INPUT_DIR  = "/home/HDD-drive/Repos/lineformer_test"
-OUTPUT_DIR = "/home/HDD-drive/Repos/lineformer_results_black"
+INPUT_DIR  = "lineformer_test"
+OUTPUT_DIR = "lineformer_results"
 CKPT   = "/home/HDD-drive/Repos/LineFormer/iter_3000.pth"
 CONFIG = "/home/HDD-drive/Repos/LineFormer/lineformer_swin_t_config.py"
 DEVICE = "cpu"

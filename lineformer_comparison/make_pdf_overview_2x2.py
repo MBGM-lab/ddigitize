@@ -20,8 +20,8 @@ import matplotlib.gridspec as gridspec
 from matplotlib.lines import Line2D
 from matplotlib.backends.backend_pdf import PdfPages
 
-TEST_DIR     = "/home/HDD-drive/Repos/lineformer_test"
-RESULTS_DIR  = "/home/HDD-drive/Repos/lineformer_results_contrast"  # contrast: black on color, colour on BW
+TEST_DIR     = "lineformer_test"
+RESULTS_DIR  = "lineformer_results_contrast"  # contrast: black on color, colour on BW
 OUTPUT_PDF   = "/home/HDD-drive/Repos/Bezier_curve_and_svgpathtool/App/Manuscript/S2_File.pdf"
 
 FIGURES = [

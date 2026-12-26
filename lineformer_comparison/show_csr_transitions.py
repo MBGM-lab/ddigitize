@@ -23,8 +23,8 @@ STEP   = 10
 # Choose figure (highest CSR / most interesting)
 FIGURE_SET  = "bw_solid"
 FIGURE_STEM = "four_heavy_overlap"
-INPUT_DIR   = "/home/HDD-drive/Repos/lineformer_test"
-OUT_DIR     = "/home/HDD-drive/Repos/lineformer_results"
+INPUT_DIR   = "lineformer_test"
+OUT_DIR     = "lineformer_results"
 
 # Palette: 12 distinguishable categorical colors (cycled over traces)
 TRACE_COLORS = [
