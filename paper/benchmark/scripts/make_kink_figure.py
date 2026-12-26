@@ -2,8 +2,13 @@
 """
 Kink detection illustration figure for manuscript.
 Three detected traces: two stitched (kink events marked), one smooth (clean).
-Output: lineformer_results/kink_detection_figure.png  (300 dpi)
+Output: output/quality/kink_detection_figure.png  (300 dpi)
 """
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from common.paths import QUALITY_DIR
 import numpy as np
 import matplotlib
 matplotlib.use('Agg')
@@ -14,7 +19,7 @@ STEP   = 25    # keypoint spacing (index units)
 THRESH = 45    # kink angle threshold (degrees)
 N      = 450   # points per trace
 X      = np.linspace(0, 10, N)
-OUT    = 'lineformer_results/kink_detection_figure.png'
+OUT    = os.path.join(QUALITY_DIR, 'kink_detection_figure.png')
 
 def gauss(x, mu, sig, amp=2.0):
     return amp * np.exp(-0.5 * ((x - mu) / sig) ** 2)
@@ -153,5 +158,6 @@ ax.legend(handles=trace_h + extra_h,
           framealpha=0.93, edgecolor='#ddd', ncol=2)
 
 plt.tight_layout()
+os.makedirs(os.path.dirname(OUT), exist_ok=True)
 plt.savefig(OUT, dpi=300, bbox_inches='tight')
 print(f'Saved: {OUT}')

@@ -3,7 +3,11 @@
 Rebuild S1_example_data_and_usage.pdf at 300 dpi.
 For each example: comparison page (Original | LineFormer) + dDigitize page.
 """
+import sys
 import os, shutil
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from common.paths import MANUSCRIPT_DIR
 import numpy as np
 import matplotlib
 matplotlib.use('Agg')
@@ -12,9 +16,9 @@ from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.gridspec import GridSpec
 from PIL import Image
 
-BASE   = '/home/HDD-drive/Repos/Bezier_curve_and_svgpathtool/App/Manuscript/Figures/example_data'
-OUT    = '/home/HDD-drive/Repos/Bezier_curve_and_svgpathtool/App/Manuscript/S1_example_data_and_usage.pdf'
-COPY   = '/home/HDD-drive/Repos/Bezier_curve_and_svgpathtool/App/Manuscript/Figures/S1_example_data_and_usage.pdf'
+BASE   = os.path.join(MANUSCRIPT_DIR, 'Figures', 'example_data')
+OUT    = os.path.join(MANUSCRIPT_DIR, 'S1_example_data_and_usage.pdf')
+COPY   = os.path.join(MANUSCRIPT_DIR, 'Figures', 'S1_example_data_and_usage.pdf')
 DPI    = 300
 LW, LH = 11.69, 8.27   # A4 landscape (inches)
 

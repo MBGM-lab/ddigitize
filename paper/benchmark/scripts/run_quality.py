@@ -16,13 +16,13 @@ Output: quality_scores.csv
 """
 
 import sys, os, csv, math, json
-sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from common.paths import QUALITY_DIR, TRACES_DIR
 
 import numpy as np
 
 # Load pre-computed trace JSONs saved by run_batch_black.py
-TRACES_DIR = "lineformer_results"
-OUTPUT_CSV = "lineformer_results/quality_scores.csv"
+OUTPUT_CSV = os.path.join(QUALITY_DIR, 'quality_scores.csv')
 
 STEP        = 10   # subsample interval (matches mask_kp_sample_interval)
 ANGLE_THRESH = 45  # degrees — used for binary kinked/clean classification

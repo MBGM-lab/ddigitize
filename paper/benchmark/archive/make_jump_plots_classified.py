@@ -15,14 +15,16 @@ Visual encoding
 
 Output
 ------
-  jump_plots_classified/<stem>/<set_key>/trace_<ti>.png
+  output/jump_plots_classified/<stem>/<set_key>/trace_<ti>.png
 """
 
 import json
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from common.paths import OUTPUT_DIR, TRACES_DIR
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts'))
 
 import matplotlib
 matplotlib.use('Agg')
@@ -37,8 +39,7 @@ BOUNCE_SPAN  = 0.3   # remove A→B→A if B span < this (seconds)
 TURB_MIN_GT  = 2     # min distinct GT curves to call a region a transition region
 CROSS_WINDOW = 0.5   # seconds either side of a GT crossing to flag a jump as crossing-induced
 
-TRACES_DIR = 'lineformer_results'
-OUT_DIR    = 'jump_plots_classified'
+OUT_DIR    = os.path.join(OUTPUT_DIR, 'jump_plots_classified')
 
 GT_COLORS = [
     '#377eb8', '#4daf4a', '#a65628', '#999999',

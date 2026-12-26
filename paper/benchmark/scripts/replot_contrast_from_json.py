@@ -7,12 +7,14 @@ Generate contrast-maximised tracing images from pre-computed JSON trace data.
 
 No model inference required — reads JSON produced by run_batch_black.py.
 
-Reads:  lineformer_results/<set>/<stem>_traces.json
-        lineformer_test/<set>/<stem>.png
-Writes: lineformer_results_contrast/<set>/<stem>.png
+Reads:  data/lineformer/<set>/<stem>_traces.json
+        data/images/<set>/<stem>.png
+Writes: output/lineformer_results_contrast/<set>/<stem>.png
 """
 import sys, os, glob, json
-sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from common.paths import IMAGES_DIR as TEST_DIR, LINEFORMER_DIR, TRACES_DIR
+sys.path.insert(0, LINEFORMER_DIR)
 
 import cv2
 import numpy as np
@@ -30,9 +32,8 @@ def smooth_line(line, sigma=SMOOTH_SIGMA):
     pts[:, 1] = gaussian_filter1d(pts[:, 1], sigma)
     return pts.tolist()
 
-TEST_DIR      = "lineformer_test"
-JSON_DIR      = "lineformer_results"
-OUTPUT_DIR    = "lineformer_results"
+JSON_DIR      = TRACES_DIR
+OUTPUT_DIR    = TRACES_DIR
 SETS          = ["bw", "bw_solid", "color"]
 LINE_THICKNESS = 2
 DOT_RADIUS    = 2   # px

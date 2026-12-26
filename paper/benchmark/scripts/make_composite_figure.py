@@ -1,17 +1,21 @@
 """
 Composite figure: residual example (top) + MAE heatmap (bottom).
 
-Output: residual_plots/four_partial_overlap_composite.png
+Output: figures/four_partial_overlap_composite.png
 """
 
+import sys
 import json, os
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from common.paths import FIGURES_DIR, MAE_DIR, RESIDUAL_DIR
 from PIL import Image, ImageDraw, ImageFont
 
 STEM      = 'four_partial_overlap'
-TOP       = f'residual_plots/{STEM}_combined_example.png'
-BOUNDS    = f'residual_plots/{STEM}_section_boundaries.json'
-BOT       = 'mae_barcharts/mae_figure.png'
-OUT       = 'residual_plots/four_partial_overlap_composite.png'
+TOP       = f'{RESIDUAL_DIR}/{STEM}_combined_example.png'
+BOUNDS    = f'{RESIDUAL_DIR}/{STEM}_section_boundaries.json'
+BOT       = f'{FIGURES_DIR}/mae_figure.png'
+OUT       = f'{FIGURES_DIR}/four_partial_overlap_composite.png'
 GAP       = 60    # px white gap between panels
 LEFT      = 60    # px left margin for the panel letters
 
@@ -27,7 +31,7 @@ bot = bot_orig
 bot_scale = 1.0
 
 # Align first heatmap y-axis with first residual-plot column left edge
-with open('mae_barcharts/mae_figure_boundaries.json') as _f:
+with open(f'{MAE_DIR}/mae_figure_boundaries.json') as _f:
     mae_bounds = json.load(_f)
 heatmap_first_x = mae_bounds['bw_x'] * bot_scale
 bot_x = int(bounds['bw']['x'] - heatmap_first_x)   # offset so axes align

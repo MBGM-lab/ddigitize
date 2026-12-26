@@ -4,9 +4,13 @@ Scatter plot: kinks_per_line (x) vs mean_csr (y)
 Compares the existing kink-count metric with the new Curvature Spike Ratio.
 Color = overlap type (3 levels, slots 1-3 from validated palette).
 Shape = figure set (bw / bw_solid / color).
-Output: lineformer_results/quality_scatter.png  (300 dpi)
+Output: output/quality/quality_scatter.png  (300 dpi)
 """
+import sys
 import csv, os
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from common.paths import QUALITY_DIR
 import numpy as np
 import matplotlib
 matplotlib.use('Agg')
@@ -14,8 +18,8 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
-CSV  = 'lineformer_results/quality_scores.csv'
-OUT  = 'lineformer_results/quality_scatter.png'
+CSV  = os.path.join(QUALITY_DIR, 'quality_scores.csv')
+OUT  = os.path.join(QUALITY_DIR, 'quality_scatter.png')
 
 # ── Palette (slots 1-3, all-pairs validated light mode) ───────────────────────
 OVERLAP_COLOR = {
@@ -122,5 +126,6 @@ ax.set_title('Kink count vs Curvature Spike Ratio across all test figures',
              fontsize=10, color='#0b0b0b', pad=10, loc='left')
 
 plt.tight_layout()
+os.makedirs(os.path.dirname(OUT), exist_ok=True)
 plt.savefig(OUT, dpi=300, bbox_inches='tight', facecolor='#fcfcfb')
 print(f'Saved: {OUT}')

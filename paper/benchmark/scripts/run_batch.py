@@ -1,15 +1,15 @@
 import sys
 import os
 import glob
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from common.paths import IMAGES_DIR as INPUT_DIR, LINEFORMER_CKPT as CKPT, LINEFORMER_CONFIG as CONFIG, LINEFORMER_DIR, TRACES_DIR as OUTPUT_DIR
+sys.path.insert(0, LINEFORMER_DIR)
 import cv2
 import infer
 import line_utils
 
-INPUT_DIR = "lineformer_test"
-OUTPUT_DIR = "lineformer_results"
 
-CKPT = "/home/HDD-drive/Repos/LineFormer/iter_3000.pth"
-CONFIG = "/home/HDD-drive/Repos/LineFormer/lineformer_swin_t_config.py"
 DEVICE = "cpu"
 
 print("Loading model...")

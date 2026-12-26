@@ -19,12 +19,16 @@ An overlap_scores.csv is written with per-figure metrics.
 
 Usage:
   python generate_figures.py [--out OUT_DIR]
-  (default output dir: lineformer_test)
+  (default output dir: data/images)
 """
 
+import sys
 import argparse
 import csv
 import os
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from common.paths import IMAGES_DIR
 
 import matplotlib
 matplotlib.use('Agg')
@@ -240,8 +244,8 @@ def render_figure(curves, style_fn, out_path, overlap_score=None, annotate=False
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--out', default='lineformer_test',
-                        help='Root output directory (default: lineformer_test)')
+    parser.add_argument('--out', default=IMAGES_DIR,
+                        help='Root output directory (default: data/images)')
     args = parser.parse_args()
     out = args.out
 

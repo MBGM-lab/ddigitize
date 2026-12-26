@@ -10,13 +10,17 @@ Each cell shows:
 
 Usage:
   python make_quality_plot.py \\
-      [--input  lineformer_results/quality_scores.csv] \\
-      [--output lineformer_results/plots]
+      [--input  output/quality/quality_scores.csv] \\
+      [--output output/quality]
 """
 
+import sys
 import argparse
 import csv
 import os
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from common.paths import QUALITY_DIR
 
 import matplotlib
 matplotlib.use('Agg')
@@ -49,10 +53,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--input',
-                        default='lineformer_results/quality_scores.csv',
+                        default=os.path.join(QUALITY_DIR, 'quality_scores.csv'),
                         help='Input CSV from run_quality.py')
     parser.add_argument('--output',
-                        default='lineformer_results',
+                        default=QUALITY_DIR,
                         help='Output directory')
     args = parser.parse_args()
 

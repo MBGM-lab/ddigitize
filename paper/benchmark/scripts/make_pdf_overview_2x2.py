@@ -7,10 +7,14 @@ Each figure is shown as a 2×2 block:
 
 Three figures per page gives images ~42 % larger than the 1×4/5-per-page layout.
 
-Output:  Manuscript/S4.pdf  (15 figures → 5 pages)
+Output:  $MANUSCRIPT_DIR/S2_File.pdf  (15 figures → 5 pages)
 """
 
+import sys
 import os
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from common.paths import CONTRAST_DIR as RESULTS_DIR, IMAGES_DIR as TEST_DIR, MANUSCRIPT_DIR
 import numpy as np
 import matplotlib
 matplotlib.use('Agg')
@@ -20,9 +24,8 @@ import matplotlib.gridspec as gridspec
 from matplotlib.lines import Line2D
 from matplotlib.backends.backend_pdf import PdfPages
 
-TEST_DIR     = "lineformer_test"
-RESULTS_DIR  = "lineformer_results_contrast"  # contrast: black on color, colour on BW
-OUTPUT_PDF   = "/home/HDD-drive/Repos/Bezier_curve_and_svgpathtool/App/Manuscript/S2_File.pdf"
+# RESULTS_DIR holds the contrast tracings: black on color, colour on BW
+OUTPUT_PDF   = os.path.join(MANUSCRIPT_DIR, 'S2_File.pdf')
 
 FIGURES = [
     # sigmoid group (well separated)

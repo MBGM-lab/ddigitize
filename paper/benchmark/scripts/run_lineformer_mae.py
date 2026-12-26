@@ -14,23 +14,22 @@ The pixel-to-data conversion re-renders each figure identically to
 generate_figures.py and uses matplotlib's axis transform accounting for the
 bbox_inches='tight' + pad_inches=0.1 crop applied during saving.
 
-Output: lineformer_results/lineformer_mae.csv
+Output: output/quality/lineformer_mae.csv
 """
 
-import sys, os, csv, json
-sys.path.insert(0, os.path.dirname(__file__))
+import sys, os, csv
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from common.paths import QUALITY_DIR, TRACES_DIR
 
 import numpy as np
 import matplotlib
 matplotlib.use('Agg')
-import matplotlib.pyplot as plt
-import matplotlib.ticker as ticker
 from scipy.optimize import linear_sum_assignment
 
-from generate_figures import MULTI, STYLES, X, FIG_SIZE, FIG_DPI, overlap_metrics
+from common.traces import load_traces
+from generate_figures import X
 
-TRACES_DIR = "lineformer_results"
-OUTPUT_CSV = "lineformer_results/lineformer_mae.csv"
+OUTPUT_CSV = os.path.join(QUALITY_DIR, 'lineformer_mae.csv')
 
 # Minimum consecutive points required before counting a GT-assignment switch
 MIN_RUN = 8
@@ -50,81 +49,6 @@ FIGURES = [
     ('twelve_partial_overlap', 12, 'partial'),
     ('twelve_heavy_overlap',   12, 'heavy'),
 ]
-
-
-# ── Coordinate transform ───────────────────────────────────────────────────────
-
-def build_img_to_data(gt_curves, style_fn):
-    """
-    Re-render the figure identically to render_figure() and return a function
-    mapping saved-image pixel coordinates (origin top-left) to data coordinates.
-
-    Must match render_figure() exactly — including the title — so the tight bbox
-    and axis transform agree with the saved PNG that LineFormer processed.
-    Accounts for bbox_inches='tight' (returned in inches by get_tightbbox)
-    and the default pad_inches=0.1 added by savefig.
-    """
-    n = len(gt_curves)
-    _, score = overlap_metrics(gt_curves)
-    # Render at FIG_DPI so tight bbox matches the saved PNG exactly (scale = 1)
-    fig, ax = plt.subplots(figsize=FIG_SIZE, dpi=FIG_DPI)
-    fig.patch.set_facecolor('white')
-    ax.set_facecolor('white')
-    ax.spines[['top', 'right']].set_visible(False)
-    labels = [chr(65 + i) for i in range(n)]
-    for i, (y, lbl) in enumerate(zip(gt_curves, labels)):
-        ax.plot(X, y, label=lbl, **style_fn(i, n))
-    ax.set_xlabel('Time (s)')
-    ax.set_ylabel('Amplitude')
-    ax.set_xlim(-0.5, 10.5)
-    ax.xaxis.set_major_locator(ticker.MultipleLocator(2))
-    ax.xaxis.set_minor_locator(ticker.NullLocator())
-    ax.yaxis.set_major_locator(ticker.MultipleLocator(0.2))
-    ax.yaxis.set_minor_locator(ticker.NullLocator())
-    # Title is part of render_figure() and affects the tight bbox height
-    n_label = f'{n} curve{"s" if n != 1 else ""}'
-    ax.set_title(f'{n_label}  |  overlap={score:.2f}')
-    if n > 1:
-        ax.legend(loc='upper right', ncol=2 if n >= 8 else 1, fontsize='x-small')
-
-    fig.canvas.draw()
-    renderer  = fig.canvas.get_renderer()
-    tb        = fig.get_tightbbox(renderer)   # tight bbox in INCHES
-    pad_px    = 0.1 * FIG_DPI                 # default pad_inches=0.1 → 15 px
-    tb_x0_px  = tb.x0 * FIG_DPI
-    tb_y1_px  = tb.y1 * FIG_DPI
-    trans_inv = ax.transData.inverted()
-
-    def convert(img_pts):
-        """img_pts: (N, 2) array of (img_x, img_y)."""
-        disp_x = (img_pts[:, 0] - pad_px) + tb_x0_px
-        disp_y = tb_y1_px - (img_pts[:, 1] - pad_px)
-        return trans_inv.transform(np.column_stack([disp_x, disp_y]))
-
-    plt.close(fig)
-    return convert
-
-
-def convert_traces(raw_traces, img_to_data_fn):
-    """
-    Convert a list of [{x, y}] pixel-coord traces to (N, 2) data-coord arrays.
-    Returns a list of numpy arrays sorted by x within the GT x range [X[0], X[-1]].
-    """
-    out = []
-    for ds in raw_traces:
-        if not ds:
-            out.append(np.empty((0, 2)))
-            continue
-        pts = np.array([[p['x'], p['y']] for p in ds], dtype=float)
-        data = img_to_data_fn(pts)
-        order = np.argsort(data[:, 0])
-        data  = data[order]
-        # Slightly wider clip so edge points just outside [0,10] aren't lost
-        mask  = (data[:, 0] >= X[0] - 0.05) & (data[:, 0] <= X[-1] + 0.05)
-        data  = data[mask]
-        data[:, 0] = np.clip(data[:, 0], X[0], X[-1])
-        out.append(data)
-    return out
 
 
 # ── Metrics ───────────────────────────────────────────────────────────────────
@@ -234,19 +158,13 @@ def score_figure(data_traces, gt_curves):
 
 rows = []
 for set_key in SETS:
-    style_fn = STYLES[set_key]
     for (stem, n_expected, overlap) in FIGURES:
         json_path = os.path.join(TRACES_DIR, set_key, stem + '_traces.json')
         if not os.path.exists(json_path):
             print(f'MISSING: {json_path}')
             continue
 
-        with open(json_path) as f:
-            raw_traces = json.load(f)
-
-        gt_curves   = MULTI[stem]
-        img_to_data = build_img_to_data(gt_curves, style_fn)
-        data_traces = convert_traces(raw_traces, img_to_data)
+        gt_curves, data_traces = load_traces(stem, set_key)
 
         sc = score_figure(data_traces, gt_curves)
         row = dict(set=set_key, figure=stem + '.png',

@@ -11,12 +11,13 @@ Additionally reports mean y-distance to the nearest GT curve at each point
 (mean_min_dist_px), which measures how faithfully the trace follows ANY GT
 curve (useful for detecting compromise paths in heavy-overlap).
 
-Output: lineformer_results/gt_comparison.csv
+Output: output/quality/gt_comparison.csv
 """
 
 import sys, os, csv
-sys.path.insert(0, '/home/HDD-drive/Repos/ddigitalize/lineformer_comparison')
-sys.path.insert(0, '/home/HDD-drive/Repos/LineFormer')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from common.paths import IMAGES_DIR as INPUT_DIR, LINEFORMER_CKPT as CKPT, LINEFORMER_CONFIG as CONFIG, LINEFORMER_DIR, QUALITY_DIR
+sys.path.insert(0, LINEFORMER_DIR)
 
 import numpy as np
 import matplotlib
@@ -29,11 +30,8 @@ import infer
 from scipy.optimize import linear_sum_assignment
 from scipy.spatial import cKDTree
 
-CKPT       = "/home/HDD-drive/Repos/LineFormer/iter_3000.pth"
-CONFIG     = "/home/HDD-drive/Repos/LineFormer/lineformer_swin_t_config.py"
 DEVICE     = "cpu"
-INPUT_DIR  = "lineformer_test"
-OUTPUT_CSV = "lineformer_results/gt_comparison.csv"
+OUTPUT_CSV = os.path.join(QUALITY_DIR, 'gt_comparison.csv')
 
 # A GT-assignment change must persist for at least this many consecutive
 # detected-trace points before it is counted as a real transition.

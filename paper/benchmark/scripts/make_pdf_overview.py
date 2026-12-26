@@ -9,13 +9,17 @@ with the --save-tracings option.
 
 Usage:
   python make_pdf_overview.py \\
-      [--test     lineformer_test] \\
-      [--results  lineformer_results] \\
-      [--output   lineformer_results/overview.pdf]
+      [--test     data/images] \\
+      [--results  data/lineformer] \\
+      [--output   output/overview.pdf]
 """
 
+import sys
 import argparse
 import os
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from common.paths import IMAGES_DIR, OUTPUT_DIR, TRACES_DIR
 
 import matplotlib
 matplotlib.use('Agg')
@@ -55,16 +59,16 @@ def load(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--test', default='lineformer_test',
+    parser.add_argument('--test', default=IMAGES_DIR,
                         help='Directory of original test figures '
-                             '(default: lineformer_test)')
-    parser.add_argument('--results', default='lineformer_results',
+                             '(default: data/images)')
+    parser.add_argument('--results', default=TRACES_DIR,
                         help='Directory of LineFormer tracing results; must '
                              'contain color/, bw/, and bw_solid/ subdirectories '
                              'produced by run_quality.py --save-tracings '
-                             '(default: lineformer_results)')
-    parser.add_argument('--output', default='lineformer_results/overview.pdf',
-                        help='Output PDF path (default: lineformer_results/overview.pdf)')
+                             '(default: data/lineformer)')
+    parser.add_argument('--output', default=os.path.join(OUTPUT_DIR, 'overview.pdf'),
+                        help='Output PDF path (default: output/overview.pdf)')
     args = parser.parse_args()
 
     pages = [FIGURES[i:i+ROWS_PER_PAGE]

@@ -2,10 +2,12 @@
 """
 For a chosen test figure, run LineFormer, find each trace's max-CSR transition
 point (the keypoint where angular acceleration spikes), and draw it on the image.
-Output: lineformer_results/csr_transitions_<stem>.png  (300 dpi)
+Output: output/quality/csr_transitions_<stem>.png  (300 dpi)
 """
 import sys, os
-sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from common.paths import IMAGES_DIR as INPUT_DIR, LINEFORMER_CKPT as CKPT, LINEFORMER_CONFIG as CONFIG, LINEFORMER_DIR, QUALITY_DIR as OUT_DIR
+sys.path.insert(0, LINEFORMER_DIR)
 
 import cv2
 import numpy as np
@@ -15,16 +17,12 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 import infer
 
-CKPT   = "/home/HDD-drive/Repos/LineFormer/iter_3000.pth"
-CONFIG = "/home/HDD-drive/Repos/LineFormer/lineformer_swin_t_config.py"
 DEVICE = "cpu"
 STEP   = 10
 
 # Choose figure (highest CSR / most interesting)
 FIGURE_SET  = "bw_solid"
 FIGURE_STEM = "four_heavy_overlap"
-INPUT_DIR   = "lineformer_test"
-OUT_DIR     = "lineformer_results"
 
 # Palette: 12 distinguishable categorical colors (cycled over traces)
 TRACE_COLORS = [
@@ -173,5 +171,6 @@ axes[1].legend(handles=[cross_int, cross_end], fontsize=7.5, loc='lower right',
 
 plt.tight_layout()
 out_path = os.path.join(OUT_DIR, f'csr_transitions_{FIGURE_SET}_{FIGURE_STEM}.png')
+os.makedirs(os.path.dirname(out_path), exist_ok=True)
 plt.savefig(out_path, dpi=300, bbox_inches='tight', facecolor='#fcfcfb')
 print(f'Saved: {out_path}')

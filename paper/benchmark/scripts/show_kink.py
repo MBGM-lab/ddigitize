@@ -3,13 +3,18 @@
 Validate and visualise the Curvature Spike Ratio (CSR) on synthetic traces.
 Compares CSR vs kink-count on clean and stitched traces.
 """
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from common.paths import QUALITY_DIR
 import numpy as np
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
 STEP = 10
-OUT  = 'lineformer_results/csr_validation.png'
+OUT  = os.path.join(QUALITY_DIR, 'csr_validation.png')
 
 
 def turning_angles(xs, ys, step=STEP):
@@ -119,5 +124,6 @@ axes[-1].tick_params(bottom=True, labelbottom=True, labelsize=8)
 fig.suptitle('Kink count vs Curvature Spike Ratio (CSR) — synthetic traces',
              fontsize=10, fontweight='bold', y=0.99)
 plt.tight_layout(rect=[0, 0, 1, 0.98])
+os.makedirs(os.path.dirname(OUT), exist_ok=True)
 plt.savefig(OUT, dpi=300, bbox_inches='tight')
 print(f'\nSaved: {OUT}')

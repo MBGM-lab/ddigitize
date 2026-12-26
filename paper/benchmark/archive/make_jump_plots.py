@@ -22,14 +22,16 @@ Shaded yellow in the output.
 
 Output
 ------
-  jump_plots/<stem>/<set_key>/trace_<ti>.png   (one file per trace)
+  output/jump_plots/<stem>/<set_key>/trace_<ti>.png   (one file per trace)
 """
 
 import json
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from common.paths import OUTPUT_DIR, TRACES_DIR
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts'))
 
 import matplotlib
 matplotlib.use('Agg')
@@ -43,8 +45,7 @@ MERGE_SPAN   = 0.1   # merge runs shorter than this (seconds)
 BOUNCE_SPAN  = 0.3   # remove A→B→A if B span < this (seconds)
 TURB_MIN_GT  = 2     # min distinct GT curves to call a region a transition region
 
-TRACES_DIR = 'lineformer_results'
-OUT_DIR    = 'jump_plots'
+OUT_DIR    = os.path.join(OUTPUT_DIR, 'jump_plots')
 
 GT_COLORS = [
     '#377eb8', '#4daf4a', '#a65628', '#999999',
