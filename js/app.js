@@ -168,13 +168,13 @@ function handleClick(e) {
 
   // Alt+Click: remove closest point
   if (e.altKey) {
-    saveState();
     let closestIndex = -1, closestDist = Infinity;
     path.points.forEach((pt, idx) => {
       const dist = Math.hypot(pt.x - coords.x, pt.y - coords.y);
       if (dist < closestDist && dist < 10 / state.imageScale) { closestDist = dist; closestIndex = idx; }
     });
     if (closestIndex >= 0) {
+      saveState();
       path.points.splice(closestIndex, 1);
       if (path.lineType === 'smooth' && path.segments.length > 0) {
         const prevSeg = closestIndex > 0 ? path.segments[closestIndex - 1] : null;
