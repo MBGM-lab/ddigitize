@@ -172,7 +172,7 @@ function handleClick(e) {
     let closestIndex = -1, closestDist = Infinity;
     path.points.forEach((pt, idx) => {
       const dist = Math.hypot(pt.x - coords.x, pt.y - coords.y);
-      if (dist < closestDist && dist < 10) { closestDist = dist; closestIndex = idx; }
+      if (dist < closestDist && dist < 10 / state.imageScale) { closestDist = dist; closestIndex = idx; }
     });
     if (closestIndex >= 0) {
       path.points.splice(closestIndex, 1);
@@ -509,7 +509,7 @@ state.plotCanvas.addEventListener('mousedown', e => {
   e.preventDefault();
 });
 
-state.plotCanvas.addEventListener('mousemove', e => {
+window.addEventListener('mousemove', e => {
   if (!state.zoomRect) return;
   const rect = state.plotCanvas.getBoundingClientRect();
   state.zoomRect.x2 = e.clientX - rect.left;
@@ -517,7 +517,7 @@ state.plotCanvas.addEventListener('mousemove', e => {
   redrawPlotCanvas();
 });
 
-state.plotCanvas.addEventListener('mouseup', e => {
+window.addEventListener('mouseup', e => {
   if (!state.zoomRect) return;
   const dpr = window.devicePixelRatio || 1;
   const cssW = state.plotCanvas.width / dpr;
@@ -556,55 +556,67 @@ state.plotCanvas.addEventListener('wheel', e => {
   redrawPlotCanvas();
 });
 
+// Right button: a drag pans, a click on an anchor toggles its symmetric handles.
+// Which one it is stays open until the mouse has moved PAN_THRESHOLD screen px.
+// Move/release listeners for all drags sit on window, so a drag keeps tracking
+// outside the canvas and ends wherever the button is released.
+
+const PAN_THRESHOLD = 4;
+let rightPress = null; // { path, pointIndex } — pointIndex is -1 when not on an anchor
+let suppressContextMenu = false;
+
+// Index of the current path's anchor nearest to coords within the hit radius, or -1.
+function getNearbyAnchorIndex(coords) {
+  const path = getCurrentPath();
+  if (!path?.processed) return -1;
+  let index = -1, minDist = CP_HIT_RADIUS / state.imageScale;
+  path.segments.forEach((segment, segIndex) => {
+    for (const cpIndex of [0, 3]) {
+      const d = Math.hypot(segment[cpIndex].x - coords.x, segment[cpIndex].y - coords.y);
+      if (d < minDist) { minDist = d; index = cpIndex === 0 ? segIndex : segIndex + 1; }
+    }
+  });
+  return index;
+}
+
 state.plotCanvas.addEventListener('mousedown', e => {
   if (e.button !== 2) return;
-  const coords = getAdjustedCoords(e);
-  const path = getCurrentPath();
-  let clickedAnchor = false;
-
-  if (path.processed && path.segments.length > 0) {
-    const checked = new Set();
-    path.segments.forEach((segment, segIndex) => {
-      if (!checked.has(segIndex)) {
-        checked.add(segIndex);
-        if (Math.hypot(segment[0].x - coords.x, segment[0].y - coords.y) < CP_HIT_RADIUS) {
-          path.points[segIndex].symmetric = !path.points[segIndex].symmetric;
-          clickedAnchor = true;
-          redrawPlotCanvas();
-          e.preventDefault();
-        }
-      }
-    });
-
-    if (!clickedAnchor) {
-      const lastSeg = path.segments[path.segments.length - 1];
-      if (Math.hypot(lastSeg[3].x - coords.x, lastSeg[3].y - coords.y) < CP_HIT_RADIUS) {
-        path.points[path.segments.length].symmetric = !path.points[path.segments.length].symmetric;
-        clickedAnchor = true;
-        redrawPlotCanvas();
-        e.preventDefault();
-      }
-    }
-  }
-
-  if (!clickedAnchor) {
-    state.panning = true;
-    state.panStart = { x: e.clientX, y: e.clientY };
-    state.initialOffset = { x: state.imageOffset.x, y: state.imageOffset.y };
-  }
+  rightPress = { path: getCurrentPath(), pointIndex: getNearbyAnchorIndex(getAdjustedCoords(e)) };
+  state.panStart = { x: e.clientX, y: e.clientY };
+  state.initialOffset = { x: state.imageOffset.x, y: state.imageOffset.y };
   e.preventDefault();
 });
 
-state.plotCanvas.addEventListener('mousemove', e => {
-  if (state.panning) {
-    state.imageOffset.x = state.initialOffset.x + (e.clientX - state.panStart.x);
-    state.imageOffset.y = state.initialOffset.y + (e.clientY - state.panStart.y);
-    redrawPlotCanvas();
-  }
+window.addEventListener('mousemove', e => {
+  if (!rightPress) return;
+  const dx = e.clientX - state.panStart.x, dy = e.clientY - state.panStart.y;
+  if (!state.panning && Math.hypot(dx, dy) <= PAN_THRESHOLD) return;
+  state.panning = true;
+  state.imageOffset.x = state.initialOffset.x + dx;
+  state.imageOffset.y = state.initialOffset.y + dy;
+  redrawPlotCanvas();
 });
 
-state.plotCanvas.addEventListener('mouseup', e => {
-  if (e.button === 2) state.panning = false;
+window.addEventListener('mouseup', e => {
+  if (e.button !== 2 || !rightPress) return;
+  const { path, pointIndex } = rightPress;
+  rightPress = null;
+  if (state.panning) {
+    state.panning = false;
+    // Windows opens the context menu on release, which may be outside the canvas.
+    suppressContextMenu = true;
+    setTimeout(() => { suppressContextMenu = false; }, 100);
+    return;
+  }
+  const point = path === getCurrentPath() ? path?.points[pointIndex] : null;
+  if (!point) return;
+  saveState();
+  point.symmetric = !point.symmetric;
+  redrawPlotCanvas();
+});
+
+window.addEventListener('contextmenu', e => {
+  if (suppressContextMenu) e.preventDefault();
 });
 
 // ── Nearby-CP helper (screen-pixel hit radius) ───────────────────────────────
@@ -731,7 +743,7 @@ state.plotCanvas.addEventListener('mousedown', e => {
   }
 });
 
-state.plotCanvas.addEventListener('mousemove', e => {
+window.addEventListener('mousemove', e => {
   const coords = getAdjustedCoords(e);
   if (cornerHandleDrag) {
     didDrag = true;
@@ -823,7 +835,7 @@ state.plotCanvas.addEventListener('mousemove', e => {
   redrawPlotCanvas();
 });
 
-state.plotCanvas.addEventListener('mouseup', () => {
+window.addEventListener('mouseup', () => {
   if (didDrag && cpDragSnapshot) {
     state.redoHistory = [];
     state.undoHistory.push(cpDragSnapshot);
@@ -904,7 +916,7 @@ function updateCursor(e) {
     const coords = getAdjustedCoords(e);
     for (const segment of path.segments) {
       for (const pt of segment) {
-        if (Math.hypot(pt.x - coords.x, pt.y - coords.y) < CP_HIT_RADIUS) {
+        if (Math.hypot(pt.x - coords.x, pt.y - coords.y) < CP_HIT_RADIUS / state.imageScale) {
           canvas.style.cursor = 'grab';
           return;
         }
@@ -916,7 +928,7 @@ function updateCursor(e) {
 }
 
 state.plotCanvas.addEventListener('mousemove', updateCursor);
-state.plotCanvas.addEventListener('mouseup', () => updateCursor(null));
+window.addEventListener('mouseup', () => updateCursor(null));
 
 // ── Coordinate readout ────────────────────────────────────────────────────────
 
