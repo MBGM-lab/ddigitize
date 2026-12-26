@@ -10,7 +10,8 @@ crossing-suppression algorithm.
 | Path | Contents |
 |------|----------|
 | `common/` | Shared code: `paths.py` (all locations), `traces.py` (trace loading, axis transform), `jumps.py` (jump detection), `scoring.py` (accuracy scoring for all tools) |
-| `scripts/` | Figure generation, LineFormer inference, analysis and plotting |
+| `scripts/` | Scripts needed for the manuscript |
+| `scripts/extra/` | Exploratory analyses and alternative plots |
 | `data/images/` | Synthetic test figures and `overlap_scores.csv` |
 | `data/tracings/` | Manual tracings of `data/images/bw_solid/`, by tool: `ddigitize/`, `engauge/`, `wpd/` |
 | `data/lineformer/` | LineFormer output per style: `<stem>_traces.json` (image pixels, origin top left) and an overlay `<stem>.png` |
@@ -42,7 +43,7 @@ them with environment variables if yours are elsewhere:
 | Variable | Default | Used for |
 |----------|---------|----------|
 | `LINEFORMER_DIR` | `../LineFormer` | LineFormer code and weights |
-| `MANUSCRIPT_DIR` | `../Bezier_curve_and_svgpathtool/App/Manuscript` | Supplementary PDFs (written there directly) |
+| `MANUSCRIPT_DIR` | `../Bezier_curve_and_svgpathtool/App/Manuscript` | Input images and output of `extra/make_comparison_pdf.py` |
 
 ## Scripts needed for the manuscript
 
@@ -58,7 +59,7 @@ Figs 1 and 2, the user manual (S1 File) and S1 Video use nothing from this folde
 | Figs 8 and 9, accuracy benchmark | `accuracy_benchmark.py` (ms) | `scripts/generate_figures.py`, `common/scoring.py`, `data/tracings/` |
 | S1 Fig, S1 Table | `build_S_figs.py` (ms) | nothing |
 | S2 Fig, 12-curve accuracy | `accuracy_benchmark.py`, then `build_S_figs.py` (ms) | as Figs 8 and 9 |
-| S2 File, LineFormer tracings | `build_S2_pdf.py` (ms) | `data/images/`, `data/lineformer/` |
+| **S2 File, LineFormer tracings** | `build_S2_pdf.py` | `data/images/`, `data/lineformer/` |
 
 Figs 4–6 also use [`../example_figures/`](../example_figures/README.md).
 
@@ -75,10 +76,19 @@ python scripts/make_composite_figure.py   # figures/four_partial_overlap_composi
 Copy the composite to `Figures/figure_LineFormer_results_composite.png` in the
 manuscript folder.
 
+### S2 File
+
+```bash
+python scripts/build_S2_pdf.py   # output/S2_File.pdf
+```
+
+Copy the PDF to the manuscript folder.
+
 ### Regenerating the data
 
 Only needed if the test figures or LineFormer itself change; the results are
-committed. Run in this order:
+committed. Run in this order, always ending with the last one: S2 File needs its
+overlays, not the black ones:
 
 | Script | Purpose | Writes |
 |--------|---------|--------|
@@ -88,7 +98,8 @@ committed. Run in this order:
 
 ## Extra scripts
 
-Exploratory analyses and alternative plots. Nothing in the manuscript uses them.
+Exploratory analyses and alternative plots in `scripts/extra/`. Nothing in the
+manuscript uses them, and none of them overwrites anything the manuscript uses.
 
 | Script | Purpose | Writes |
 |--------|---------|--------|
@@ -107,16 +118,8 @@ Exploratory analyses and alternative plots. Nothing in the manuscript uses them.
 | `make_kink_figure.py`, `show_kink.py` | Kink and CSR illustrations on synthetic traces | `output/quality/` |
 | `show_csr_transitions.py` **LF** | CSR transition points for one figure | `output/quality/` |
 | **Overlays and PDFs** | | |
-| `run_batch.py` **LF** | Inference on every image under `data/images/`, coloured overlays | `data/lineformer/` |
-| `replot_color_from_json.py` **LF** | Redraws the overlays in distinct colours | `data/lineformer/` |
 | `make_pdf_overview.py` | Overview PDF of all tracings | `output/overview.pdf` |
-| `make_pdf_overview_2x2.py` | Older version of `build_S2_pdf.py` | `$MANUSCRIPT_DIR/S2_File.pdf` |
 | `make_comparison_pdf.py` | Example-data comparison PDF, no longer a supplement | `$MANUSCRIPT_DIR/S1_example_data_and_usage.pdf` |
-
-> **These overwrite files the manuscript uses:** `run_batch.py` and
-> `replot_color_from_json.py` replace the overlays in `data/lineformer/` (run
-> `replot_contrast_from_json.py` to restore them), and
-> `make_pdf_overview_2x2.py` replaces `S2_File.pdf`.
 
 ### Quality metrics
 

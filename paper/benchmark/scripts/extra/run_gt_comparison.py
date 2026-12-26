@@ -15,7 +15,8 @@ Output: output/quality/gt_comparison.csv
 """
 
 import sys, os, csv
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.join(HERE, '..', '..'), os.path.join(HERE, '..')]
 from common.paths import IMAGES_DIR as INPUT_DIR, LINEFORMER_CKPT as CKPT, LINEFORMER_CONFIG as CONFIG, LINEFORMER_DIR, QUALITY_DIR
 sys.path.insert(0, LINEFORMER_DIR)
 

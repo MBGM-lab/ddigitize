@@ -7,14 +7,15 @@ Each figure is shown as a 2×2 block:
 
 Three figures per page gives images ~42 % larger than the 1×4/5-per-page layout.
 
-Output:  $MANUSCRIPT_DIR/S2_File.pdf  (15 figures → 5 pages)
+Output:  output/S2_File.pdf  (15 figures → 5 pages)
 """
 
-import sys
 import os
+import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-from common.paths import CONTRAST_DIR as RESULTS_DIR, IMAGES_DIR as TEST_DIR, MANUSCRIPT_DIR
+from common.paths import IMAGES_DIR as TEST_DIR, OUTPUT_DIR, TRACES_DIR as RESULTS_DIR
+
 import numpy as np
 import matplotlib
 matplotlib.use('Agg')
@@ -24,8 +25,7 @@ import matplotlib.gridspec as gridspec
 from matplotlib.lines import Line2D
 from matplotlib.backends.backend_pdf import PdfPages
 
-# RESULTS_DIR holds the contrast tracings: black on color, colour on BW
-OUTPUT_PDF   = os.path.join(MANUSCRIPT_DIR, 'S2_File.pdf')
+OUTPUT_PDF  = os.path.join(OUTPUT_DIR, 'S2_File.pdf')
 
 FIGURES = [
     # sigmoid group (well separated)
@@ -57,7 +57,7 @@ def load(path):
     return mpimg.imread(path) if os.path.exists(path) else None
 
 
-def make_page(pdf, page_figs, caption=None):
+def make_page(pdf, page_figs):
     """Render one page with len(page_figs) 2×2 figure blocks."""
     n = len(page_figs)
     # Use the group title that appears most on this page (first occurrence wins ties)
@@ -89,15 +89,15 @@ def make_page(pdf, page_figs, caption=None):
     row_offset = 0
     for fig_idx, (stem, label, group_name) in enumerate(page_figs):
         paths = [
-            os.path.join(TEST_DIR,    'color',    stem + '.png'),
-            os.path.join(RESULTS_DIR, 'color',    stem + '.png'),
-            os.path.join(RESULTS_DIR, 'bw',       stem + '.png'),
-            os.path.join(RESULTS_DIR, 'bw_solid', stem + '.png'),
+            os.path.join(TEST_DIR,          'color',    stem + '.png'),
+            os.path.join(RESULTS_DIR, 'color',    stem + '.png'),  # black traces on color
+            os.path.join(RESULTS_DIR, 'bw',       stem + '.png'),  # color traces on BW dashed
+            os.path.join(RESULTS_DIR, 'bw_solid', stem + '.png'),  # color traces on BW solid
         ]
-        # 2×2 block: [orig, color_trace] top row, [bw, bw_solid] bottom row
+        # 2×2 block: [orig, black_trace] top row, [black_trace_bw, black_trace_bw_solid] bottom row
         subtitles = [
-            ['Original (color)', 'Tracing — color'],
-            ['Tracing — BW dashed', 'Tracing — BW solid'],
+            ['Original (color) — no tracing', 'Original (color) — tracing black'],
+            ['Original (BW dashed) — tracing color', 'Original (BW solid) — tracing color'],
         ]
         for blk_row in range(2):
             for blk_col in range(2):
@@ -136,53 +136,9 @@ def make_page(pdf, page_figs, caption=None):
         if fig_idx < n - 1:
             row_offset += 1   # skip the spacer row
 
-    if caption:
-        fig.text(0.26, 0.420, 'S2 File.', ha='left', va='top',
-                 fontsize=9, fontweight='bold', color='#111111', fontfamily='serif')
-        fig.text(0.26, 0.395, caption, ha='left', va='top',
-                 fontsize=9, color='#111111', fontfamily='serif', linespacing=1.7)
-
     pdf.savefig(fig, dpi=DPI)
     plt.close(fig)
 
-
-def make_legend_page(pdf):
-    """Final page: figure caption."""
-    fig = plt.figure(figsize=A4_PORTRAIT, facecolor='white')
-
-    kw_label = dict(ha='left', va='top', fontsize=9, fontweight='bold',
-                    color='#111111', fontfamily='serif')
-    kw_body  = dict(ha='left', va='top', fontsize=9, color='#111111',
-                    fontfamily='serif', linespacing=1.7)
-
-    fig.text(0.10, 0.920, 'S2 File.', **kw_label)
-    fig.text(0.10, 0.893,
-        'LineFormer tracing results for all synthetic test figures. Each row shows one test\n'
-        'figure as a 2×2 panel: the original colour image (top left), LineFormer tracing with\n'
-        'black lines overlaid on the colour figure (top right), coloured individual traces\n'
-        'overlaid on the black-and-white dashed version (bottom left), and coloured traces on\n'
-        'the black-and-white solid version (bottom right). Black traces are used on colour\n'
-        'figures and distinct colours on black-and-white figures to maximise contrast. Test\n'
-        'figures span three curve families — sigmoid (well separated), alpha function (partial\n'
-        'overlap), and exponential decay (heavy overlap) — each shown with 1, 2, 4, 8, and\n'
-        '12 curves.',
-        **kw_body)
-
-    pdf.savefig(fig, dpi=DPI)
-    plt.close(fig)
-
-
-CAPTION = (
-    'LineFormer tracing results for all synthetic test figures. Each row shows one test\n'
-    'figure as a 2×2 panel: the original colour image (top left), LineFormer tracing with\n'
-    'black lines overlaid on the colour figure (top right), coloured individual traces\n'
-    'overlaid on the black-and-white dashed version (bottom left), and coloured traces on\n'
-    'the black-and-white solid version (bottom right). Black traces are used on colour\n'
-    'figures and distinct colours on black-and-white figures to maximise contrast. Test\n'
-    'figures span three curve families — sigmoid (well separated), alpha function (partial\n'
-    'overlap), and exponential decay (heavy overlap) — each shown with 1, 2, 4, 8, and\n'
-    '12 curves.'
-)
 
 if __name__ == '__main__':
     pages = [FIGURES[i:i + FIGS_PER_PAGE]
@@ -190,9 +146,8 @@ if __name__ == '__main__':
 
     os.makedirs(os.path.dirname(os.path.abspath(OUTPUT_PDF)), exist_ok=True)
     with PdfPages(OUTPUT_PDF) as pdf:
-        for i, page_figs in enumerate(pages):
-            is_last = (i == len(pages) - 1)
-            make_page(pdf, page_figs, caption=CAPTION if is_last else None)
+        for page_figs in pages:
+            make_page(pdf, page_figs)
             stems = [f[0] for f in page_figs]
             print(f'  Page: {stems}')
 

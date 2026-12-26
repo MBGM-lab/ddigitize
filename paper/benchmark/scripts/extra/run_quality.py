@@ -16,7 +16,8 @@ Output: quality_scores.csv
 """
 
 import sys, os, csv, math, json
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.join(HERE, '..', '..'), os.path.join(HERE, '..')]
 from common.paths import QUALITY_DIR, TRACES_DIR
 
 import numpy as np

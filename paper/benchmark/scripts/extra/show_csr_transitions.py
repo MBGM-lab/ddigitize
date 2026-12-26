@@ -5,7 +5,8 @@ point (the keypoint where angular acceleration spikes), and draw it on the image
 Output: output/quality/csr_transitions_<stem>.png  (300 dpi)
 """
 import sys, os
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.join(HERE, '..', '..'), os.path.join(HERE, '..')]
 from common.paths import IMAGES_DIR as INPUT_DIR, LINEFORMER_CKPT as CKPT, LINEFORMER_CONFIG as CONFIG, LINEFORMER_DIR, QUALITY_DIR as OUT_DIR
 sys.path.insert(0, LINEFORMER_DIR)
 

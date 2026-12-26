@@ -9,7 +9,7 @@ Each cell shows:
   small  -- kinks per line  (turns >45° summed over all lines / n_detected)
 
 Usage:
-  python make_quality_plot.py \\
+  python scripts/extra/make_quality_plot.py \\
       [--input  output/quality/quality_scores.csv] \\
       [--output output/quality]
 """
@@ -19,7 +19,8 @@ import argparse
 import csv
 import os
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.join(HERE, '..', '..'), os.path.join(HERE, '..')]
 from common.paths import QUALITY_DIR
 
 import matplotlib

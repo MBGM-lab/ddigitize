@@ -22,7 +22,6 @@ OUTPUT_DIR   = join(BENCHMARK_DIR, 'output')               # regenerable (gitign
 MAE_DIR        = join(OUTPUT_DIR, 'mae_barcharts')
 RESIDUAL_DIR   = join(OUTPUT_DIR, 'residual_plots')
 QUALITY_DIR    = join(OUTPUT_DIR, 'quality')
-CONTRAST_DIR   = join(OUTPUT_DIR, 'lineformer_results_contrast')
 
 LINEFORMER_DIR = os.environ.get('LINEFORMER_DIR', join(REPOS_DIR, 'LineFormer'))
 LINEFORMER_CKPT   = join(LINEFORMER_DIR, 'iter_3000.pth')

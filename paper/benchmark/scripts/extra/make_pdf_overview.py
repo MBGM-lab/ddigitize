@@ -8,7 +8,7 @@ The tracing columns require annotated images produced by run_quality.py
 with the --save-tracings option.
 
 Usage:
-  python make_pdf_overview.py \\
+  python scripts/extra/make_pdf_overview.py \\
       [--test     data/images] \\
       [--results  data/lineformer] \\
       [--output   output/overview.pdf]
@@ -18,7 +18,8 @@ import sys
 import argparse
 import os
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.join(HERE, '..', '..'), os.path.join(HERE, '..')]
 from common.paths import IMAGES_DIR, OUTPUT_DIR, TRACES_DIR
 
 import matplotlib
