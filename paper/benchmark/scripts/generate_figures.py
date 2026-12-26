@@ -14,12 +14,13 @@ Three visual styles are produced for each figure:
   bw       -- grayscale with varied line styles (solid/dashed/dotted/dash-dot)
   bw_solid -- solid black lines, uniform line width
 
-Additionally, annotated versions mark overlap regions in red.
+Additionally, annotated versions mark overlap regions in red. They are a visual
+check only and are kept apart from the test images.
 An overlap_scores.csv is written with per-figure metrics.
 
 Usage:
-  python generate_figures.py [--out OUT_DIR]
-  (default output dir: data/images)
+  python generate_figures.py [--out OUT_DIR] [--annotated-out DIR]
+  (defaults: data/images and output/annotated)
 """
 
 import sys
@@ -28,7 +29,7 @@ import csv
 import os
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-from common.paths import IMAGES_DIR
+from common.paths import IMAGES_DIR, OUTPUT_DIR
 
 import matplotlib
 matplotlib.use('Agg')
@@ -246,6 +247,9 @@ def main():
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--out', default=IMAGES_DIR,
                         help='Root output directory (default: data/images)')
+    parser.add_argument('--annotated-out', default=os.path.join(OUTPUT_DIR, 'annotated'),
+                        help='Directory for the annotated versions '
+                             '(default: output/annotated)')
     args = parser.parse_args()
     out = args.out
 
@@ -264,7 +268,7 @@ def main():
             path = os.path.join(out, style_key, name + '.png')
             render_figure(curves, style_fn, path, overlap_score=score)
 
-        path = os.path.join(out, 'annotated', name + '.png')
+        path = os.path.join(args.annotated_out, name + '.png')
         render_figure(curves, color_style, path, overlap_score=score, annotate=True)
 
     csv_path = os.path.join(out, 'overlap_scores.csv')
@@ -274,7 +278,8 @@ def main():
         w.writerows(rows)
 
     print(f'\nOverlap scores  -> {csv_path}')
-    print(f'Figures         -> {out}/{{color,bw,bw_solid,annotated}}/')
+    print(f'Figures         -> {out}/{{color,bw,bw_solid}}/')
+    print(f'Annotated       -> {args.annotated_out}/')
 
 
 if __name__ == '__main__':

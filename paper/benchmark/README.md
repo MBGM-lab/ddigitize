@@ -58,7 +58,7 @@ python scripts/make_composite_figure.py   # figures/four_partial_overlap_composi
 
 | Script | Purpose | Writes |
 |--------|---------|--------|
-| `generate_figures.py` | Synthetic test figures; also defines the ground-truth curves | `data/images/` |
+| `generate_figures.py` | Synthetic test figures; also defines the ground-truth curves | `data/images/`, `output/annotated/` |
 | `run_batch_black.py` **LF** | Inference on all styles, black overlays + JSON | `data/lineformer/` |
 | `run_batch.py` **LF** | Inference on every image under `data/images/`, coloured overlays | `data/lineformer/` |
 | `replot_color_from_json.py` **LF** | Redraw overlays in distinct colours, no inference | `data/lineformer/` |
@@ -106,8 +106,8 @@ data/images/
   color/           # distinct solid colours
   bw/              # grayscale, varied line styles (solid / dashed / dotted / dash-dot)
   bw_solid/        # grayscale, solid lines only
-  annotated/       # colour figures with overlap regions highlighted in red
   overlap_scores.csv
+output/annotated/  # colour figures with overlap regions in red (visual check only)
 ```
 
 ### Figure catalogue
