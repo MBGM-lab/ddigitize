@@ -9,7 +9,7 @@ No model inference required — reads JSON produced by run_batch_black.py.
 
 Reads:  data/lineformer/<set>/<stem>_traces.json
         data/images/<set>/<stem>.png
-Writes: output/lineformer_results_contrast/<set>/<stem>.png
+Writes: data/lineformer/<set>/<stem>.png  (tracked overlays, also used in S2_File.pdf)
 """
 import sys, os, glob, json
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
