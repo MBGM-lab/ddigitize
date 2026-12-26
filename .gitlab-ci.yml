@@ -4,7 +4,7 @@ pages:
     - docker-runner
   script:
     - mkdir public
-    - cp -r index.html js img public/
+    - cp -r index.html js img examples public/
   artifacts:
     paths:
       - public

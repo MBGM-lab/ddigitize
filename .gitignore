@@ -9,3 +9,6 @@ build/
 .engauge.log
 
 .DS_Store
+
+# Regenerable benchmark plots
+paper/benchmark/output/
